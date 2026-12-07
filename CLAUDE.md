@@ -89,7 +89,7 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
   - Optional enrichment before qualification (`CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`, per-run checkbox); failures never block qualification
   - Optional person enrichment (not yet verified live; never stores emails/phones)
   - Tests and demos use the fake Clay (`src/test/fake-clay.ts`, `npm run clay:fake`); never spend real credits without the user's approval
-- [x] **Phase 6: HubSpot contact sync** (private app token in env; API 2026-09)
+- [x] **Phase 6: HubSpot contact sync** (private app token in env; API 2026-09; verified live: create + update, no duplicate)
   - Connect/re-check/disconnect in Settings; status, account, history; `/crm` shows full history + field mapping
   - Sync only on explicit approval (lead page dialog); upsert by email (no duplicates), PATCH when linked; empty values never sent
   - Existing tables only: integrations, lead_external_links, integration_sync_logs (+ `crm_synced` activity)

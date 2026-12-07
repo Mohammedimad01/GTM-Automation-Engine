@@ -7,7 +7,7 @@
 | Google Gemini | Qualification and outreach (JSON Schema output) | `GEMINI_API_KEY`, `GEMINI_MODEL` | **Implemented, not yet verified live**: same as above |
 | Mock AI provider | Deterministic offline provider for tests and keyless demos | `AI_PROVIDER=mock` | Working; **refused in production**; results are labelled "Mock AI · deterministic test output" |
 | n8n | Workflow automation | `N8N_WEBHOOK_BASE_URL`, `N8N_WEBHOOK_SECRET`, `APP_BASE_URL`, `N8N_AUTO_QUALIFY` | **Verified** end to end against a real n8n 2.35.7 instance (see [WORKFLOWS.md](WORKFLOWS.md)) |
-| HubSpot | CRM contact sync (approved leads only) | `HUBSPOT_ACCESS_TOKEN` | **Authentication verified live** (2026-12-07: account details + contacts read). Contact create/update tested against a mocked HubSpot API; **live write not yet tested** |
+| HubSpot | CRM contact sync (approved leads only) | `HUBSPOT_ACCESS_TOKEN` | **Verified live** (2026-12-07): connection check, contact create, then update of the same contact (one contact in HubSpot, no duplicate). Error paths tested against a mocked HubSpot API |
 | Clay | Company enrichment (+ optional person enrichment) | `CLAY_API_KEY`, `CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`, optional `CLAY_ENRICH_COMPANY_ROUTINE_ID`, `CLAY_ENRICH_PERSON_ROUTINE_ID` | **Company enrichment verified live** (2 real companies, 2026-12-07). Person enrichment implemented, **not yet verified live** |
 | Apollo | Sourcing | `APOLLO_API_KEY` | Deferred |
 
