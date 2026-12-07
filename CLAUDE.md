@@ -20,6 +20,8 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `npm test`: unit tests · `npm run typecheck` · `npm run lint`
 - `npm run test:db`: all `*.integration.test.ts` against the Neon **dev** branch (`TEST_DATABASE_URL`; aborts on production)
 - `npm run db:generate` → review SQL → `npm run db:migrate` · `npm run db:seed` · `npm run db:studio`
+- `npm run ai:smoke`: live check of configured AI providers (costs tokens) · `npm run n8n:build`: regenerate `/n8n` workflows
+- Local AI without keys: `AI_PROVIDER=mock npm run dev` (dev only; `next start` refuses mock)
 
 ## Layout
 - `src/app/(app)/`: routed modules sharing the sidebar shell (`layout.tsx`)
@@ -34,6 +36,8 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `src/db/`: Drizzle client (`index.ts`, server-only), schema, health check
 - `drizzle/`: generated SQL migrations (never edit an applied one)
 - `scripts/`: migrate and seed (tooling)
+- `src/server/ai/`: provider abstraction; `src/server/automation/`: n8n runs/auth/idempotency
+- `n8n/`: generated, importable workflows (no secrets)
 - `docs/`: architecture, database, API, workflows, integrations, deployment
 
 ## Rules (mandatory)
@@ -53,7 +57,10 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 14. Every query is scoped by `workspace_id`, including joins; linking records checks they are in the same workspace. Other-workspace records are 404.
 15. Multi-statement writes use `db.batch([...])` (one transaction) and write an activity entry with the change.
 16. Route handlers use `handle()` from `src/server/http.ts` (it rethrows Next.js internal errors via `unstable_rethrow`).
-17. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
+17. All AI calls go through `generateStructured()` (`src/server/ai`) with a Zod schema; never call a provider directly from business code. Deterministic rules (thresholds, exclusions, missing fields) live in code, not in prompts.
+18. Never add a "send" operation for outreach: drafts are approved by a human and sent outside the app.
+19. n8n-facing endpoints authenticate with the shared secret (start) or a per-run token (steps) and must stay idempotent. Regenerate workflow JSON with `npm run n8n:build`, never by hand.
+20. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
 
 ## Databases (Neon branches)
 | Branch | Id | Used by |
@@ -71,7 +78,7 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
 - [x] Phase 1: Foundation
 - [x] Phase 2: Database (Neon + Drizzle)
 - [x] Phase 3: Core app (dashboard, leads, companies, CRUD, CSV import)
-- [ ] **Phase 4+5 (combined): AI intelligence + automation**
+- [x] **Phase 4+5 (combined): AI intelligence + automation**
   - ICP Builder (create/edit/activate; one active profile)
   - AI provider abstraction: OpenAI + Gemini, server-only, timeouts, token logging
   - Lead qualification (structured JSON, Zod-validated, history kept, input snapshot stored)

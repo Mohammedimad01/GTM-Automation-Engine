@@ -1,7 +1,10 @@
-import { connection, type NextRequest } from "next/server";
+import { after, connection, type NextRequest } from "next/server";
+
+import { getServerEnv } from "@/lib/env";
 
 import { leadCreateSchema, leadListQuerySchema } from "@/lib/validation/leads";
 import { handle, ok, readJson, searchParamsObject } from "@/server/http";
+import { automationConfig, triggerWorkflow } from "@/server/automation/runs";
 import { createLead, listLeads } from "@/server/leads";
 import { getCurrentWorkspace } from "@/server/workspace";
 
@@ -17,10 +20,23 @@ export const GET = handle(async (request: NextRequest) => {
   return ok(items, { extra: { pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } } });
 });
 
-/** POST /api/leads: create a lead (201). */
+/**
+ * POST /api/leads: create a lead (201).
+ * With N8N_AUTO_QUALIFY=true and n8n configured, the lead is sent to the n8n
+ * qualification workflow after the response (idempotency key: lead-created:<id>).
+ */
 export const POST = handle(async (request: NextRequest) => {
   const input = await readJson(request, leadCreateSchema);
   const workspace = await getCurrentWorkspace();
   const lead = await createLead(workspace.id, input);
+  if (getServerEnv().N8N_AUTO_QUALIFY && automationConfig().configured) {
+    after(async () => {
+      try {
+        await triggerWorkflow(workspace.id, "lead_qualification", { leadId: lead.id, idempotencyKey: `lead-created:${lead.id}` });
+      } catch (error) {
+        console.error(`[automation] auto-qualify trigger failed for lead ${lead.id}:`, error instanceof Error ? error.message : error);
+      }
+    });
+  }
   return ok(lead, { status: 201 });
 });

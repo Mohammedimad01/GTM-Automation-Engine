@@ -11,15 +11,15 @@ export class ApiClientError extends Error {
   }
 }
 
-type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "DELETE"; json?: unknown; formData?: FormData; signal?: AbortSignal };
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "DELETE"; json?: unknown; formData?: FormData; signal?: AbortSignal; headers?: Record<string, string> };
 
-export async function apiRequest<T>(url: string, { method = "GET", json, formData, signal }: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(url: string, { method = "GET", json, formData, signal, headers }: RequestOptions = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
       method,
       signal,
-      headers: json !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: { ...(json !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
       body: json !== undefined ? JSON.stringify(json) : formData,
     });
   } catch (error) {

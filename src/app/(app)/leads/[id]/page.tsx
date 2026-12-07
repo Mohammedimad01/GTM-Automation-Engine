@@ -8,13 +8,22 @@ import { LeadActions } from "@/components/leads/lead-actions";
 import { ActivityList } from "@/components/shared/activity-list";
 import { FitBadge, LeadStatusBadge, ScoreBadge } from "@/components/shared/badges";
 import { LocalTime } from "@/components/shared/local-time";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DraftsList } from "@/components/outreach/drafts-list";
+import { OutreachGenerator } from "@/components/outreach/outreach-generator";
+import { QualificationPanel } from "@/components/qualification/qualification-panel";
+import { QualifyButton } from "@/components/qualification/qualify-button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { leadDisplayName } from "@/lib/display";
 import { leadSourceLabels } from "@/lib/domain";
+import { getServerEnv } from "@/lib/env";
 import { listActivities } from "@/server/activities";
+import { availableProviders } from "@/server/ai";
 import { listCompanyOptions } from "@/server/companies";
+import { getActiveIcp } from "@/server/icp";
 import { getLead } from "@/server/leads";
+import { listDrafts } from "@/server/outreach";
+import { listQualifications } from "@/server/qualification";
 import { getCurrentWorkspace } from "@/server/workspace";
 
 export const metadata = { title: "Lead" };
@@ -38,7 +47,15 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const workspace = await getCurrentWorkspace();
   const lead = await getLead(workspace.id, id);
   if (!lead) notFound();
-  const [activity, companies] = await Promise.all([listActivities(workspace.id, { leadId: id, limit: 20 }), listCompanyOptions(workspace.id)]);
+  const [activity, companies, qualifications, activeIcp, drafts] = await Promise.all([
+    listActivities(workspace.id, { leadId: id, limit: 20 }),
+    listCompanyOptions(workspace.id),
+    listQualifications(workspace.id, id),
+    getActiveIcp(workspace.id),
+    listDrafts(workspace.id, { leadId: id }),
+  ]);
+  const providers = availableProviders();
+  const defaultProvider = getServerEnv().AI_PROVIDER;
   const name = leadDisplayName(lead);
   const location = [lead.city, lead.country].filter(Boolean).join(", ");
 
@@ -93,14 +110,14 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="size-4 text-primary" aria-hidden /> ICP qualification
+              <Sparkles className="size-4 text-primary" aria-hidden /> ICP fit
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-4">
             {lead.icpScore === null ? (
-              <p className="text-sm text-muted-foreground">Not scored yet. AI qualification against your ICP arrives in Phase 4.</p>
+              <p className="text-sm text-muted-foreground">Not scored yet.</p>
             ) : (
-              <>
+              <div className="flex flex-col gap-2">
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl">
                     <ScoreBadge score={lead.icpScore} />
@@ -113,11 +130,43 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
                     Scored <LocalTime date={lead.qualifiedAt} relative />
                   </p>
                 ) : null}
-              </>
+              </div>
             )}
+            <QualifyButton
+              leadId={lead.id}
+              providers={providers}
+              defaultProvider={defaultProvider}
+              activeIcpName={activeIcp?.name ?? null}
+              hasResult={qualifications.length > 0}
+            />
           </CardContent>
         </Card>
       </div>
+
+      {qualifications.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>AI qualification</CardTitle>
+            <CardDescription>
+              Fit against the ICP based only on data on record. A score is an application rule for prioritization, not a prediction of buying intent.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <QualificationPanel history={qualifications} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card id="outreach">
+        <CardHeader>
+          <CardTitle>Outreach drafts</CardTitle>
+          <CardDescription>AI-written drafts personalized from data on record. A person must approve each one; this app never sends messages.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <OutreachGenerator leadId={lead.id} providers={providers} qualified={qualifications.length > 0} />
+          <DraftsList drafts={drafts} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

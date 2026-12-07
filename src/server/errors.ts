@@ -59,6 +59,10 @@ const constraintMessages: Record<string, { message: string; field: string }> = {
   leads_identity_chk: { message: "Provide at least an email, LinkedIn URL, first name or last name", field: "_form" },
   leads_icp_score_chk: { message: "ICP score must be between 0 and 100", field: "icpScore" },
   companies_employee_count_chk: { message: "Employee count can't be negative", field: "employeeCount" },
+  icp_profiles_workspace_name_uq: { message: "An ICP profile with this name already exists", field: "name" },
+  icp_profiles_one_active_uq: { message: "Another ICP profile was activated at the same time. Refresh and try again.", field: "_form" },
+  icp_profiles_employee_range_chk: { message: "Maximum employees must be greater than or equal to the minimum", field: "maxEmployees" },
+  outreach_drafts_approval_chk: { message: "A draft can only be approved or sent with an approval record", field: "_form" },
 };
 
 /** Translate known database errors into AppErrors; returns null for anything unexpected. */

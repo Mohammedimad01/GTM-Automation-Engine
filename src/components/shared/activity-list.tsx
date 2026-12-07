@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Building2, FileUp, Pencil, Trash2, UserPlus, ArrowRightLeft } from "lucide-react";
+import { Activity, ArrowRightLeft, Building2, Check, FileUp, Mail, Pencil, Sparkles, Target, Trash2, UserPlus, Workflow, X } from "lucide-react";
 
 import { LocalTime } from "@/components/shared/local-time";
 import type { ActivityItem } from "@/server/activities";
@@ -11,6 +11,12 @@ const icons: Partial<Record<ActivityItem["type"], typeof Activity>> = {
   lead_status_changed: ArrowRightLeft,
   leads_imported: FileUp,
   company_created: Building2,
+  lead_qualified: Sparkles,
+  icp_profile_updated: Target,
+  outreach_draft_generated: Mail,
+  outreach_draft_approved: Check,
+  outreach_draft_rejected: X,
+  workflow_executed: Workflow,
 };
 
 export function ActivityList({ items, emptyText = "No activity yet." }: { items: ActivityItem[]; emptyText?: string }) {

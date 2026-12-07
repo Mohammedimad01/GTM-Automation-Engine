@@ -1,0 +1,515 @@
+{
+  "name": "GTM · Personalized Outreach Generation",
+  "nodes": [
+    {
+      "id": "gtm-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gtm-outreach-generation",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gtmWebhookHeaderAuth",
+          "name": "GTM → n8n webhook token"
+        }
+      },
+      "webhookId": "gtm-outreach-generation"
+    },
+    {
+      "id": "gtm-validate-input",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Validate the webhook payload. Runs before anything touches the app.\nconst APP_URL = 'http://localhost:3000'; // ← set to your app's public URL (must match APP_BASE_URL in the app)\nconst body = $input.first().json.body ?? {};\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!UUID.test(String(body.leadId ?? ''))) throw new Error('leadId (UUID) is required');\nif (body.runId != null && !UUID.test(String(body.runId))) throw new Error('runId must be a UUID');\nif (body.workflow != null && body.workflow !== 'outreach_generation') throw new Error('This webhook only runs the outreach_generation workflow');\n// Never let a payload redirect n8n (and its credentials) to another host.\nif (body.callbackBaseUrl && String(body.callbackBaseUrl).replace(/\\/+$/, '') !== APP_URL) {\n  throw new Error('callbackBaseUrl does not match the configured APP_URL');\n}\nconst params = typeof body.params === 'object' && body.params !== null ? body.params : {};\nreturn [{ json: {\n  appUrl: APP_URL,\n  leadId: body.leadId,\n  runId: body.runId ?? null,\n  // External triggers should send a stable idempotencyKey (e.g. the CRM event id) so retries don't run twice.\n  idempotencyKey: body.runId ? null : String(body.idempotencyKey ?? 'n8n-' + $execution.id),\n  params,\n} }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "gtm-start-run",
+      "name": "Start Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'outreach_generation', leadId: $('Validate Input').item.json.leadId, runId: $('Validate Input').item.json.runId ?? undefined, idempotencyKey: $('Validate Input').item.json.idempotencyKey ?? undefined, n8nExecutionId: String($execution.id), params: $('Validate Input').item.json.params }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gtmAppApiHeaderAuth",
+          "name": "n8n → GTM app API"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-duplicate-",
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "replay-check",
+              "leftValue": "={{ $json.data.replay }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "gtm-retrieve-prospect-details",
+      "name": "Retrieve Prospect Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs/{{ $('Start Run').item.json.data.runId }}/context?part=lead",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Start Run').item.json.data.runToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-retrieve-qualification-result",
+      "name": "Retrieve Qualification Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs/{{ $('Start Run').item.json.data.runId }}/context?part=qualification",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Start Run').item.json.data.runToken }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-generate-outreach-draft",
+      "name": "Generate Outreach Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs/{{ $('Start Run').item.json.data.runId }}/outreach",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Start Run').item.json.data.runToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Validate Input').item.json.params || {}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-notify-application",
+      "name": "Notify Application",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs/{{ $('Start Run').item.json.data.runId }}/complete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Start Run').item.json.data.runToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'succeeded', n8nExecutionId: String($execution.id), summary: { draftId: $('Generate Outreach Draft').item.json.data.draftId, channel: $('Generate Outreach Draft').item.json.data.channel, version: $('Generate Outreach Draft').item.json.data.version, awaitingApproval: true } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-respond-awaiting-human-approval",
+      "name": "Respond: Awaiting Human Approval",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ runId: $('Start Run').item.json.data.runId, status: 'awaiting_approval', draftId: $('Generate Outreach Draft').item.json.data.draftId, channel: $('Generate Outreach Draft').item.json.data.channel, message: 'Draft saved in the app. A person must review and approve it; nothing is sent automatically.' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "gtm-respond-duplicate",
+      "name": "Respond: Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ duplicate: true, runId: $json.data.runId, status: $json.data.status, message: 'This run was already started; nothing was processed twice.' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "gtm-respond-invalid-input",
+      "name": "Respond: Invalid Input",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        560
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'rejected', error: String(($json.error && ($json.error.message || $json.error)) || 'Invalid input') }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "gtm-report-failure",
+      "name": "Report Failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Input').item.json.appUrl }}/api/automation/runs/{{ $('Start Run').item.json.data.runId }}/complete",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Start Run').item.json.data.runToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'failed', failedStep: $prevNode.name, n8nExecutionId: String($execution.id), error: String(($json.error && ($json.error.message || $json.error.description)) || $json.message || 'Unknown error').slice(0, 1500) }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "gtm-respond-failed",
+      "name": "Respond: Failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        560
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'failed', error: 'The workflow failed; the failure was reported to the app. See the Automation Center for details.' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "gtm-note-outreach-generation",
+      "name": "Note: Outreach Generation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "content": "## Personalized Outreach Generation\nQualified Lead → Webhook → Retrieve Prospect Details → Retrieve Qualification Result → **AI Personalization + Save Draft** → Notify Application → **Await Human Approval**.\n\nThe draft is saved with status **draft**. Approval happens in the app (Outreach page). This workflow never sends messages.",
+        "width": 620,
+        "height": 240
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Start Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Run": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Respond: Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retrieve Prospect Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Prospect Details": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Qualification Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Qualification Result": {
+      "main": [
+        [
+          {
+            "node": "Generate Outreach Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Outreach Draft": {
+      "main": [
+        [
+          {
+            "node": "Notify Application",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Application": {
+      "main": [
+        [
+          {
+            "node": "Respond: Awaiting Human Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Failure": {
+      "main": [
+        [
+          {
+            "node": "Respond: Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "versionId": "gtm-outreach_generation-v1",
+  "id": "gtmoutreachgeneration",
+  "_readme": "Import into n8n, assign the two credentials, set APP_URL in \"Validate Input\", then activate. Webhook path: /webhook/gtm-outreach-generation. See docs/WORKFLOWS.md."
+}

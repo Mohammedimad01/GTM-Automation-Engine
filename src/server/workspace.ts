@@ -9,7 +9,7 @@ import { workspaces } from "@/db/schema";
 
 import { WorkspaceNotConfiguredError } from "./errors";
 
-export type Workspace = { id: string; name: string; slug: string };
+export type Workspace = { id: string; name: string; slug: string; ownerId: string };
 
 /**
  * The workspace the current request acts on. Every data function takes its id,
@@ -21,7 +21,7 @@ export type Workspace = { id: string; name: string; slug: string };
  */
 export const getCurrentWorkspace = cache(async (): Promise<Workspace> => {
   const [workspace] = await getDb()
-    .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+    .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug, ownerId: workspaces.ownerId })
     .from(workspaces)
     .where(eq(workspaces.slug, DEFAULT_WORKSPACE_SLUG))
     .limit(1);

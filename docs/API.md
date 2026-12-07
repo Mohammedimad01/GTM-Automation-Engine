@@ -21,7 +21,8 @@ REST endpoints are Next.js Route Handlers in `src/app/api`. They are thin: valid
 | 409 | Conflict: duplicate email/domain, or data changed during an import |
 | 422 | Business rule: e.g. company not in this workspace, lead would have no identity |
 | 500 | Unexpected error (with reference id) |
-| 503 | Database unreachable / workspace not seeded |
+| 502 / 503 / 504 | AI provider error / unavailable or not configured / timeout |
+| 503 | Database unreachable / workspace not seeded / automation not configured |
 
 ## Leads
 
@@ -75,6 +76,85 @@ The server re-parses and re-validates the file (the browser preview is not trust
 Response: `{ committed, fileName, summary: { totalRows, toCreate, toUpdate, skippedExisting, skippedDuplicates, invalid, withWarnings, companiesToCreate, companiesMatched }, rows: [...] }`.
 
 On commit, new companies, new leads, updates and one `leads_imported` activity are written in **one transaction**. If a concurrent change causes a duplicate, nothing is saved (409).
+
+## ICP profiles
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/icp-profiles` | All profiles, active first |
+| `POST /api/icp-profiles` | Create. List fields accept arrays or comma-separated strings. The workspace's first profile is activated automatically. Duplicate name → 409 |
+| `GET / PATCH / DELETE /api/icp-profiles/:id` | Read / partial update / delete (past qualifications keep their ICP snapshot) |
+| `POST /api/icp-profiles/:id/activate` | Make this the only active profile (one transaction) |
+| `POST /api/icp-profiles/:id/deactivate` | Leave no active profile (qualification then returns 422) |
+
+Fields: `name`, `description` (ideal customer description), `targetIndustries`, `targetLocations`, `minEmployees`, `maxEmployees`, `targetJobTitles`, `targetSeniorities`, `businessCharacteristics`, `excludedIndustries`, `excludedLocations`, `exclusionCriteria`.
+
+## AI qualification
+
+### `POST /api/leads/:id/qualify` → 201
+Body (optional): `{ "provider": "openai" | "gemini" }`. Compares the lead and its company with the **active ICP**.
+```json
+{
+  "data": {
+    "result": {
+      "id": "…", "score": 72, "category": "medium_fit",
+      "reasoning": "…",
+      "matchedCriteria":   [{ "criterion": "Target industry", "result": "match", "evidence": "company.industry is \"Software\"", "basis": "verified" }],
+      "unmatchedCriteria": [{ "criterion": "Company size", "result": "unknown", "evidence": "employeeCount is null", "basis": "missing" }],
+      "missingInformation": ["Company employee count"],
+      "recommendedAction": "…",
+      "provider": "openai", "model": "…", "promptVersion": "qualification-v1",
+      "inputSnapshot": { "input": { "lead": {…}, "company": {…}, "icp": {…} }, "thresholds": {…}, "guardrails": { "aiScore": 72, "exclusion": null } }
+    },
+    "statusChange": { "from": "new", "to": "qualified" },
+    "ai": { "provider": "openai", "model": "…", "usage": { "inputTokens": 900, "outputTokens": 300, "totalTokens": 1200 }, "latencyMs": 4200 }
+  }
+}
+```
+- `basis`: `verified` (stated in the data) · `assumption` (inferred) · `missing` (no data).
+- Guardrails in code: category from thresholds; exclusions cap the score at 20; missing fields are detected and listed even if the AI omits them.
+- Lead status: only `new`/`enriched` leads move automatically (≥ potential threshold → `qualified`, < low threshold → `disqualified`).
+- Errors: 422 no active ICP · 503 provider not configured / rate-limited · 504 timeout · 502 invalid AI output (nothing saved).
+
+### `GET /api/leads/:id/qualifications`
+Full history, newest first. Results are never overwritten.
+
+## Outreach drafts
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/leads/:id/outreach` | Drafts for a lead, newest first |
+| `POST /api/leads/:id/outreach` → 201 | Generate `{ channel: "email" \| "linkedin_connection" \| "follow_up", offering?, tone?, instructions?, provider? }`. Creates a **new version** (status `draft`) |
+| `GET /api/outreach?status=draft` | Approval queue across the workspace |
+| `GET / PATCH /api/outreach/:id` | Read / edit `{ subject?, body? }`. Editing an **approved** draft resets it to `draft` |
+| `POST /api/outreach/:id/approve` | Human approval (records approver and time) |
+| `POST /api/outreach/:id/reject` | Reject |
+
+There is **no send endpoint**. Approved drafts can be copied or opened in the user's own email client. LinkedIn drafts are limited to 300 characters.
+
+## Automation (n8n)
+
+UI-facing:
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/workflows` | Workflows, last run, and whether n8n is configured |
+| `POST /api/workflows/:key/trigger` | `{ leadId, channel?, offering? }`, header `Idempotency-Key`. Starts (or replays) a run and calls the n8n webhook |
+| `GET /api/workflows/:key/definition` | Download the importable n8n JSON |
+| `GET /api/workflow-runs?workflow=&status=&leadId=` | Execution history |
+| `GET /api/workflow-runs/:id` | One run (polled by the UI) |
+
+n8n-facing (see [WORKFLOWS.md](WORKFLOWS.md)):
+
+| Endpoint | Auth |
+| --- | --- |
+| `POST /api/automation/runs` `{ workflow, leadId, runId? \| idempotencyKey?, n8nExecutionId?, params? }` | `Bearer N8N_WEBHOOK_SECRET` → `{ runId, runToken, replay }` |
+| `GET /api/automation/runs/:id/context?part=lead\|icp\|qualification` | `Bearer <runToken>` |
+| `POST /api/automation/runs/:id/qualify` | `Bearer <runToken>`, idempotent |
+| `POST /api/automation/runs/:id/outreach` `{ channel?, offering?, tone? }` | `Bearer <runToken>`, idempotent |
+| `POST /api/automation/runs/:id/complete` `{ status, error?, failedStep?, n8nExecutionId?, summary? }` | `Bearer <runToken>`, idempotent |
+
+Token hashes are never returned by any endpoint.
 
 ## Dashboard
 

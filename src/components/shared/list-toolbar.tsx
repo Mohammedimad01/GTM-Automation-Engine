@@ -21,6 +21,8 @@ type ListToolbarProps = {
   search: string;
   searchPlaceholder: string;
   filters: ToolbarFilter[];
+  /** Filters only (no free-text search box). */
+  hideSearch?: boolean;
 };
 
 /**
@@ -28,7 +30,7 @@ type ListToolbarProps = {
  * results are shareable and survive refresh. The server re-renders the list.
  * Changing any filter resets pagination to page 1.
  */
-export function ListToolbar({ basePath, search, searchPlaceholder, filters }: ListToolbarProps) {
+export function ListToolbar({ basePath, search, searchPlaceholder, filters, hideSearch = false }: ListToolbarProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [text, setText] = useState(search);
@@ -57,7 +59,7 @@ export function ListToolbar({ basePath, search, searchPlaceholder, filters }: Li
 
   return (
     <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-      <div className="relative flex-1">
+      <div className={hideSearch ? "hidden" : "relative flex-1"}>
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
           type="search"

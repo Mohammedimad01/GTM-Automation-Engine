@@ -54,11 +54,12 @@ export const leadSourceLabels: Record<LeadSource, string> = {
   api: "API",
 };
 
+/** Display names for the fit_category enum (score bands: 80–100, 60–79, 40–59, 0–39 by default). */
 export const fitCategoryLabels: Record<FitCategory, string> = {
   high_fit: "High fit",
-  medium_fit: "Medium fit",
+  medium_fit: "Potential fit",
   low_fit: "Low fit",
-  not_a_fit: "Not a fit",
+  not_a_fit: "Poor fit",
 };
 
 /** Lead sort options exposed in the UI and API. */

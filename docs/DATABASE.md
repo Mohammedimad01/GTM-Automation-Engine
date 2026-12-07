@@ -101,6 +101,17 @@ No schema changes or migrations were needed for Phase 3.
 - **Lead counts per company** and **dashboard breakdowns** are computed with `GROUP BY` queries scoped to the workspace.
 - **Known gap:** `activity_type` has no `company_updated` / `company_deleted` values, so company edits and deletions are not written to the activity feed (company creation is). Adding them needs a small migration; proposed for a later phase.
 
+## How Phases 4–5 use the schema
+
+No schema changes or migrations were needed.
+
+- `icp_profiles`: ICP Builder; the partial unique index guarantees one active profile; activation is one transaction (deactivate others → activate).
+- `qualification_results`: `matched_criteria` / `unmatched_criteria` (jsonb) hold structured `{ criterion, result, evidence, basis }` objects (the TypeScript annotation in the schema says `string[]`; the cast is isolated in `src/server/qualification.ts`). `input_snapshot` stores the exact AI input, thresholds and guardrail outcome.
+- `leads.icp_score / fit_category / qualified_at / status` are updated in the same transaction as the result insert.
+- `outreach_drafts`: one row per generated version; the check constraints enforce approval timestamps; editing approved text resets approval.
+- `workflows` / `workflow_executions`: one row per n8n run. `input` holds the idempotency key, trigger, params and the **hash** of the run token; `output` holds per-step state/results and the final summary. Run ids are UUIDv5 of (workspace, workflow, idempotency key), so the primary key itself prevents duplicates.
+- `activities`: `lead_qualified`, `icp_profile_updated`, `outreach_draft_*`, `workflow_executed` (with token usage, latency, provider in `metadata`).
+
 ## Current state
 
 | | |
