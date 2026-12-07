@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Database, ExternalLink, Globe, MapPin, Users } from "lucide-react";
 import { z } from "zod";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { EnrichCompanyButton } from "@/components/clay/enrich-company-button";
 import { EnrichmentHistory } from "@/components/clay/enrichment-history";
 import { CompanyActions } from "@/components/companies/company-actions";
@@ -22,6 +23,7 @@ import { getServerEnv } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import { leadListQuerySchema } from "@/lib/validation/leads";
 import { listActivities } from "@/server/activities";
+import { isOwner } from "@/server/auth";
 import { companyIdentifier, listCompanyEnrichments, refreshOpenEnrichments } from "@/server/clay/enrichment";
 import { getCompany, listCompanyOptions } from "@/server/companies";
 import { listLeads } from "@/server/leads";
@@ -59,6 +61,7 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
   const company = await getCompany(workspace.id, id);
   if (!company) notFound();
 
+  const owner = await isOwner();
   const [companyLeads, enrichments, activity, companyOptions] = await Promise.all([
     listLeads(
       workspace.id,
@@ -68,9 +71,8 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
         sort: "score_desc",
       }),
     ),
-    refreshOpenEnrichments(workspace.id)
-      .catch(() => undefined)
-      .then(() => listCompanyEnrichments(workspace.id, id)),
+    // Applying finished Clay runs calls Clay: only for the owner (visitors just read the history).
+    (owner ? refreshOpenEnrichments(workspace.id).catch(() => undefined) : Promise.resolve()).then(() => listCompanyEnrichments(workspace.id, id)),
     listActivities(workspace.id, { companyId: id, limit: 15 }),
     listCompanyOptions(workspace.id),
   ]);
@@ -86,7 +88,9 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
             {company.industry ? <Badge variant="secondary">{company.industry}</Badge> : null}
           </div>
         </div>
-        <CompanyActions company={company} layout="buttons" />
+        <OwnerOnly>
+          <CompanyActions company={company} layout="buttons" />
+        </OwnerOnly>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -137,6 +141,7 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
               )}
             </CardDescription>
             <CardAction>
+              <OwnerOnly>
               <EnrichCompanyButton
                 companyId={company.id}
                 companyName={company.name}
@@ -145,6 +150,7 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
                 configured={!!getServerEnv().CLAY_API_KEY}
                 estimate={CLAY_COMPANY_CREDIT_ESTIMATE}
               />
+              </OwnerOnly>
             </CardAction>
           </CardHeader>
           <CardContent>
@@ -158,7 +164,9 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
           <CardTitle>Leads ({company.leadCount})</CardTitle>
           <CardDescription>People at {company.name}, highest ICP score first.</CardDescription>
           <CardAction>
-            <AddLeadButton companies={companyOptions} defaultCompanyId={company.id} variant="outline" />
+            <OwnerOnly>
+              <AddLeadButton companies={companyOptions} defaultCompanyId={company.id} variant="outline" />
+            </OwnerOnly>
           </CardAction>
         </CardHeader>
         <CardContent>

@@ -2,14 +2,66 @@
 
 ## Overview
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    V[Visitor: read-only]
+    O[Owner: signed in]
+  end
+  subgraph Vercel["Next.js 16 on Vercel"]
+    P[proxy.ts<br/>access policy]
+    RSC[Server Components<br/>pages, reads]
+    API["Route Handlers /api/*<br/>Zod validation, handle()"]
+    DAL[src/server/*<br/>workspace-scoped data layer]
+    AI[src/server/ai<br/>generateStructured]
+  end
+  DB[(Neon PostgreSQL<br/>main = prod, dev = dev/tests)]
+  LLM[Gemini / OpenAI]
+  CLAY[Clay Public API<br/>Enrich Company / Person]
+  HS[HubSpot CRM API 2026-09]
+  N8N[n8n<br/>2 workflows]
+
+  V --> P
+  O --> P
+  P --> RSC
+  P --> API
+  RSC --> DAL
+  API --> DAL
+  DAL --> DB
+  DAL --> AI --> LLM
+  DAL --> CLAY
+  DAL --> HS
+  API -- "trigger webhook (X-GTM-Webhook-Token)" --> N8N
+  N8N -- "/api/automation/* (secret, per-run token)" --> API
 ```
-Browser ──► Next.js (Vercel)
-              ├─ Server Components: render pages, query DB directly
-              ├─ Route Handlers (/api/*): CRUD, CSV import, AI calls, webhooks
-              └─ lib/: env, db (Drizzle), ai (provider abstraction), integrations
-                     │            │                │                 │
-                Neon Postgres   OpenAI/Gemini/Claude   n8n  ◄──►  HubSpot, Clay
+
+Every external call is made by the server; the browser only talks to the app. Secrets live in server environment variables.
+
+## GTM workflow
+
+```mermaid
+flowchart TD
+  A[Add company / import CSV] --> B[Add prospect]
+  B --> C{Company data<br/>missing?}
+  C -- yes, owner confirms --> D[Clay Enrich Company<br/>fill empty fields, keep manual values]
+  C -- no --> E
+  D --> E[Active ICP]
+  E --> F[AI qualification<br/>Zod-validated score, criteria, missing info]
+  F --> G[Review score and reasoning<br/>history kept]
+  G --> H[Generate outreach draft<br/>email / LinkedIn / follow-up]
+  H --> I[Edit draft]
+  I --> J[Approve draft<br/>human in the loop]
+  J --> K[Sync to HubSpot<br/>owner confirms, upsert by email]
+  K --> L[Activity + integration history<br/>analytics]
+  F -. "n8n: Automated Lead Qualification" .-> F
+  H -. "n8n: Personalized Outreach Generation" .-> H
 ```
+
+The app never sends messages: approved drafts are copied or opened in the user's email client.
+
+## Access control
+
+Visitors get a read-only demo; the owner signs in to change anything (see [SECURITY.md](SECURITY.md)). `src/proxy.ts` applies the policy to every request, `handle()` re-checks it in every route handler, and `<OwnerOnly>` hides write controls in the UI. n8n endpoints keep their own token authentication.
 
 ## Principles
 
@@ -95,8 +147,8 @@ src/
       import/csv/            CSV import (multipart)
       dashboard/             Live metrics
   server/                    Data layer (server-only): workspace, leads, companies,
-                             import, dashboard, activities, icp, qualification,
-                             outreach, errors, http helpers
+                             import, dashboard, analytics, activities, icp, qualification,
+                             outreach, auth, errors, http helpers
     ai/                      Provider abstraction (OpenAI, Gemini, mock) + structured output
     automation/              n8n runs, auth, idempotency, workflow definitions
     clay/                    Clay client (pacing, retries), company/person enrichment, history, credits
@@ -107,6 +159,7 @@ src/
     clay/                    Enrich buttons + confirmations, bulk dialog, enrichment history
     hubspot/                 Connection actions, lead sync + approval dialog, sync history
     layout/                  AppSidebar, SidebarNav, MobileNav, Topbar, Brand
+    auth/                    OwnerProvider, <OwnerOnly>, access badge (owner vs read-only)
     shared/                  PageHeader, EmptyState, ErrorState, StatCard, ListToolbar,
                              Pagination, ConfirmDialog, FormField, badges, ActivityList…
   config/navigation.ts       Module registry (routes, icons, phases)
@@ -123,17 +176,17 @@ src/
     normalize.ts             Email/domain/URL normalization
     clay.ts                  Clay field mapping, fill-empty plan, missing-data rules (shared)
     hubspot.ts               Lead → HubSpot contact mapping, sync-state rules (shared)
+    auth/session.ts          Owner session token, access policy, login rate limit (no framework imports)
     api-client.ts            Browser fetch helper
     env.ts                   Validated server env + integration status
     redact.ts                Strips credentials from error messages
     utils.ts                 cn() class merger
-  test/                      Vitest setup
+  proxy.ts                   Request gate: read-only visitors, owner writes, cross-site write block
+  test/                      Vitest setup, DB guard, fake Clay and fake HubSpot APIs
 drizzle/                     Generated SQL migrations + snapshots
 n8n/                         Importable n8n workflows (generated by scripts/n8n/build-workflows.mjs)
-scripts/                     migrate.ts (transactional), seed.ts
+scripts/                     migrate.ts (transactional), seed.ts, ai-smoke.ts, fake Clay/HubSpot servers, n8n builder
 ```
-
-Planned additions: `src/lib/ai/` in Phase 4, `src/lib/integrations/` in Phases 5–6.
 
 ## Design system
 

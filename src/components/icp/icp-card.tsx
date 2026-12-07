@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { IcpFormDialog, type EditableIcp } from "@/components/icp/icp-form-dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +81,7 @@ export function IcpCard({ profile }: { profile: EditableIcp & { isActive: boolea
           )}
         </CardTitle>
         <CardDescription>{profile.description ?? "No description."}</CardDescription>
+        <OwnerOnly>
         <CardAction className="flex gap-1">
           <Button variant="ghost" size="icon-sm" onClick={() => setEditOpen(true)} aria-label={`Edit ${profile.name}`}>
             <Pencil />
@@ -88,6 +90,7 @@ export function IcpCard({ profile }: { profile: EditableIcp & { isActive: boolea
             <Trash2 />
           </Button>
         </CardAction>
+        </OwnerOnly>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -106,12 +109,14 @@ export function IcpCard({ profile }: { profile: EditableIcp & { isActive: boolea
           <Tags label="Excluded locations" items={profile.excludedLocations} tone="destructive" />
           <Tags label="Other exclusions" items={profile.exclusionCriteria} tone="destructive" />
         </div>
+        <OwnerOnly>
         <div>
           <Button variant={profile.isActive ? "outline" : "default"} size="sm" onClick={toggleActive} disabled={toggling}>
             {toggling ? <Loader2 className="animate-spin" aria-hidden /> : profile.isActive ? <PowerOff aria-hidden /> : <Power aria-hidden />}
             {profile.isActive ? "Deactivate" : "Set as active ICP"}
           </Button>
         </div>
+        </OwnerOnly>
       </CardContent>
       {editOpen ? <IcpFormDialog open={editOpen} onOpenChange={setEditOpen} profile={profile} /> : null}
       <ConfirmDialog

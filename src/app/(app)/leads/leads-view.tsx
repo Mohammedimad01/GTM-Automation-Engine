@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileUp, SearchX, Users } from "lucide-react";
 
+import { OwnerOnly, ReadOnlyHint } from "@/components/auth/owner-context";
 import { LeadActions } from "@/components/leads/lead-actions";
 import { AddLeadButton } from "@/components/leads/add-lead-button";
 import { FitBadge, LeadStatusBadge, ScoreBadge } from "@/components/shared/badges";
@@ -76,7 +77,9 @@ export async function LeadsView({ searchParams }: { searchParams: Promise<Record
                 <FileUp aria-hidden /> Import CSV
               </Link>
             </Button>
-            <AddLeadButton companies={companies} />
+            <OwnerOnly fallback={<ReadOnlyHint />}>
+              <AddLeadButton companies={companies} />
+            </OwnerOnly>
           </div>
         }
       />
@@ -150,7 +153,9 @@ export async function LeadsView({ searchParams }: { searchParams: Promise<Record
                       <LocalTime date={lead.createdAt} relative />
                     </TableCell>
                     <TableCell>
-                      <LeadActions lead={lead} name={name} companies={companies} layout="menu" />
+                      <OwnerOnly>
+                        <LeadActions lead={lead} name={name} companies={companies} layout="menu" />
+                      </OwnerOnly>
                     </TableCell>
                   </TableRow>
                 );

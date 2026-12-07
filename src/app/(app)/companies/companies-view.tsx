@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Building2, SearchX } from "lucide-react";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { CompanyActions } from "@/components/companies/company-actions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListToolbar } from "@/components/shared/list-toolbar";
@@ -100,7 +101,9 @@ export async function CompaniesView({ searchParams }: { searchParams: Promise<Re
                     <LocalTime date={c.createdAt} relative />
                   </TableCell>
                   <TableCell>
-                    <CompanyActions company={c} layout="menu" />
+                    <OwnerOnly>
+                      <CompanyActions company={c} layout="menu" />
+                    </OwnerOnly>
                   </TableCell>
                 </TableRow>
               ))}

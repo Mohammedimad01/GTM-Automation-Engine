@@ -1,6 +1,7 @@
 import { after, connection, type NextRequest } from "next/server";
 
 import { getServerEnv } from "@/lib/env";
+import { redactSecrets } from "@/lib/redact";
 
 import { leadCreateSchema, leadListQuerySchema } from "@/lib/validation/leads";
 import { handle, ok, readJson, searchParamsObject } from "@/server/http";
@@ -34,7 +35,7 @@ export const POST = handle(async (request: NextRequest) => {
       try {
         await triggerWorkflow(workspace.id, "lead_qualification", { leadId: lead.id, idempotencyKey: `lead-created:${lead.id}` });
       } catch (error) {
-        console.error(`[automation] auto-qualify trigger failed for lead ${lead.id}:`, error instanceof Error ? error.message : error);
+        console.error(`[automation] auto-qualify trigger failed for lead ${lead.id}: ${redactSecrets(error instanceof Error ? error.message : String(error))}`);
       }
     });
   }

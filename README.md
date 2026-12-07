@@ -1,77 +1,110 @@
 # GTM Automation Engine
 
-AI-powered B2B prospecting and revenue operations platform. Define an Ideal Customer Profile, import and enrich prospects, qualify them with AI, draft personalized outreach (with human approval), automate workflows through n8n, and sync qualified contacts to HubSpot.
+A B2B prospecting and revenue-operations app that takes a prospect from **"a name and a company"** to **"a qualified, CRM-ready contact with an approved first message"**: Clay enrichment → AI qualification against your Ideal Customer Profile → AI-drafted outreach with human approval → HubSpot sync, orchestrated by n8n, on Next.js 16 and Neon PostgreSQL.
 
-> **Status: Phases 1–6 complete.** Lead and company management, CSV import, ICP Builder, AI lead qualification, AI outreach drafts with human approval, n8n workflow automation, Clay enrichment and approved HubSpot contact sync, all backed by Neon PostgreSQL with workspace isolation. Next: analytics and deployment (Phase 7). No metrics or data are simulated.
+Every automated step is visible and logged. Anything that costs money or leaves the system (enrichment credits, CRM writes) needs an explicit approval, and the app never sends messages.
 
-## Features
+![Dashboard](docs/screenshots/dashboard.png)
 
-- **Dashboard:** total, qualified and high-fit leads, average ICP score, companies, leads by industry, lead sources, qualification distribution and recent activity, all computed live in PostgreSQL.
-- **Leads:** list with search (name, email, company), status and ICP-score filters, sorting, pagination; create, edit, delete with confirmation; detail page with activity timeline.
-- **Companies:** list with search, industry filter and lead counts; profile pages with associated leads and enrichment history; deleting a company keeps its leads.
-- **CSV import:** upload → auto-mapped columns → server-side validation with row-level errors, in-file and existing duplicate detection → one-transaction import → results. Re-importing the same file creates nothing.
-- **ICP Builder:** target industries, locations, company size, job titles, seniority, business characteristics, exclusions; one active profile.
-- **AI qualification:** OpenAI or Gemini scores a lead 0–100 against the active ICP with per-criterion evidence (verified / assumption / missing), missing information and a recommended next action. Results are validated, history is kept, and the exact input is stored.
-- **AI outreach:** cold email, LinkedIn connection and follow-up drafts personalized only from data on record; edit, regenerate, approve, reject. Nothing is ever sent automatically.
-- **n8n automation:** two importable workflows (qualification, outreach) with authenticated webhooks, per-run tokens, idempotency, retries, failure reporting and an execution-history UI. See [Workflows](docs/WORKFLOWS.md).
-- **REST API** for all of the above (see [API](docs/API.md)).
+## What it does
+
+| Module | Highlights |
+| --- | --- |
+| **Dashboard / Analytics** | Live database metrics: leads, qualification breakdown, average ICP score, industries, sources, Clay runs and credits, drafts by status, CRM syncs, n8n successes and failures |
+| **Leads / Companies** | Search, filters, sorting, CRUD with confirmation, activity timelines; CSV import with column auto-mapping, row-level validation, duplicate detection and an all-or-nothing transaction |
+| **Clay enrichment** | Company enrichment (manual, bulk, or before qualification) fills only empty fields; credit cost shown before every run and measured after; duplicate runs prevented |
+| **ICP Builder** | Industries, locations, size, titles, seniority, traits, exclusions; one active profile |
+| **AI qualification** | Gemini or OpenAI scores 0–100 with per-criterion evidence (*verified / assumption / missing*); thresholds and exclusions enforced in code; the exact model input is stored with every result |
+| **AI outreach** | Cold email, LinkedIn note and follow-up drafts from data on record; edit, regenerate, approve, reject. No send function |
+| **HubSpot** | Approved leads only; upsert by email (no duplicates), empty values never overwrite CRM data; full sync history with HubSpot's error reasons and retry |
+| **n8n** | Two importable workflows (qualification, outreach) with token authentication both ways, per-run tokens, idempotent steps and failure reporting |
+| **Access** | Public read-only demo; the owner signs in to change data or trigger paid calls |
+
+| Lead qualified by Gemini | Clay enrichment |
+| --- | --- |
+| ![Lead](docs/screenshots/lead-qualified-owner.png) | ![Company](docs/screenshots/company-enriched-by-clay.png) |
+| **Analytics** | **CRM sync history** |
+| ![Analytics](docs/screenshots/analytics.png) | ![CRM](docs/screenshots/crm-hubspot.png) |
+
+More: [Automation Center](docs/screenshots/automation-center.png) · [Outreach](docs/screenshots/outreach-drafts.png) · [ICP Builder](docs/screenshots/icp-builder.png) · [Mobile](docs/screenshots/mobile-dashboard.png) · [Sign-in](docs/screenshots/owner-sign-in.png)
+
+## Verified
+
+Tested on 2026-12-07 ([full test report](docs/TEST_REPORT.md)):
+
+| | Result |
+| --- | --- |
+| End-to-end workflow in the browser (12 steps) | ✅ live Clay enrichment (7 fields), live Gemini qualification (95/100 with evidence), draft edit/approve, live HubSpot sync verified in HubSpot |
+| n8n 2.35.7 (real instance) | ✅ 12 scenarios: auth, duplicates, invalid input, redirect attempt, failure reporting, n8n down |
+| HubSpot | ✅ create, then update the same contact (no duplicate), verified from HubSpot |
+| Automated tests | ✅ 121 unit + 100 database integration tests (fakes for paid APIs) |
+| Security checks on a production build | ✅ visitors read-only, forged sessions and cross-site writes rejected, login rate limited, no secrets in the client bundle |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] --> P[proxy.ts: read-only visitors, owner writes]
+  P --> N[Next.js 16: Server Components + /api]
+  N --> D[(Neon PostgreSQL)]
+  N --> AI[Gemini / OpenAI]
+  N --> C[Clay]
+  N --> H[HubSpot]
+  N <--> W[n8n]
+```
+
+All third-party calls and secrets are server-side. Every query is scoped to a workspace; writes run in one transaction with an activity record. Details: [Architecture](docs/ARCHITECTURE.md) (with the GTM workflow diagram) · [Database](docs/DATABASE.md) (ER diagram).
 
 ## Stack
 
-| Layer | Technology |
-| --- | --- |
-| App | Next.js 16 (App Router), React 19, TypeScript |
-| UI | Tailwind CSS v4, shadcn/ui (Radix), Lucide, Recharts |
-| Validation | Zod |
-| Database | Neon PostgreSQL + Drizzle ORM |
-| AI | OpenAI / Gemini / Claude behind one provider interface *(Phase 4)* |
-| Automation | n8n via signed webhooks *(Phase 5)* |
-| Enrichment | Clay Public API (company enrichment verified live; optional person enrichment) |
-| CRM | HubSpot contact sync (private app, API 2026-09; approved leads only) |
-| Deploy | Vercel *(Phase 7)* |
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS v4 + shadcn/ui · Zod · Drizzle ORM + Neon PostgreSQL · Gemini / OpenAI · Clay Public API · HubSpot CRM API (2026-09) · n8n · Vitest · Playwright · Vercel
 
-## Getting started
+## Quick start
 
-Requires Node.js 20.9+.
+Requires Node.js 20.9+ and a Neon database (`dev` branch).
 
 ```bash
 npm install
-cp .env.example .env.local   # add your Neon DATABASE_URL
-npm run db:migrate           # create the schema
-npm run db:seed              # owner user + default workspace
-npm run dev                  # http://localhost:3000
-# No AI key yet? Try the flows with the labelled offline provider:
-AI_PROVIDER=mock npm run dev
+cp .env.example .env.local        # DATABASE_URL, TEST_DATABASE_URL = Neon dev branch
+npm run db:migrate && npm run db:seed
+AI_PROVIDER=mock npm run dev      # http://localhost:3000, offline AI labelled "Mock AI"
 ```
+
+Try Clay and HubSpot without accounts: `npm run clay:fake` and `npm run hubspot:fake` ([setup guide](docs/SETUP.md)).
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Development server |
-| `npm run build` | Production build |
-| `npm start` | Serve the production build |
-| `npm test` | Unit tests (Vitest) |
-| `npm run typecheck` | TypeScript check |
-| `npm run lint` | ESLint |
-| `npm run test:db` | Database integration tests |
-| `npm run db:generate` / `db:migrate` / `db:seed` / `db:studio` | Drizzle workflow (see [Database](docs/DATABASE.md)) |
-| `npm run hubspot:fake` | Local fake HubSpot API for demos without a real CRM (see [Integrations](docs/INTEGRATIONS.md#hubspot)) |
-| `npm run clay:fake` | Local fake Clay API for demos without spending credits (see [Integrations](docs/INTEGRATIONS.md#clay)) |
-
-## Roadmap
-
-1. **Foundation**: architecture, design system, app shell, env validation ✅
-2. **Database**: Neon, Drizzle schema and migrations ✅
-3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import ✅
-4. **AI intelligence**: provider abstraction, ICP builder, qualification and scoring, outreach drafts ✅
-5. **Automation**: n8n workflows with execution logging ✅
-6. **Integrations**: Clay enrichment ✅ (manual, bulk, before qualification), HubSpot contact sync ✅ (approval, upsert by email, history, retries)
-7. **Analytics and deployment**: reporting, end-to-end testing, Vercel
+| `npm run dev` / `build` / `start` | Development server / production build / serve the build |
+| `npm test` · `npm run test:db` | Unit tests · database integration tests (Neon dev branch only) |
+| `npm run lint` · `npm run typecheck` | ESLint · TypeScript |
+| `npm run db:migrate` · `db:seed` · `db:generate` · `db:studio` | Drizzle workflow ([Database](docs/DATABASE.md)) |
+| `npm run ai:smoke -- gemini` | Live AI check (costs tokens) |
+| `npm run n8n:build` | Regenerate the n8n workflow files for your app URL |
+| `npm run clay:fake` · `npm run hubspot:fake` | Local fake Clay / HubSpot APIs |
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database](docs/DATABASE.md)
-- [API](docs/API.md)
-- [Workflows](docs/WORKFLOWS.md)
-- [Integrations](docs/INTEGRATIONS.md)
-- [Deployment](docs/DEPLOYMENT.md)
+| | |
+| --- | --- |
+| [Setup](docs/SETUP.md) | Local setup and every environment variable |
+| [Deployment](docs/DEPLOYMENT.md) | Vercel + Neon + hosted n8n, health checks, monitoring, rollback |
+| [Architecture](docs/ARCHITECTURE.md) | System and GTM workflow diagrams, design principles |
+| [Database](docs/DATABASE.md) | Schema, ER diagram, migrations, environments |
+| [API](docs/API.md) | REST endpoints, access rules, errors |
+| [Integrations](docs/INTEGRATIONS.md) | AI providers, Clay, HubSpot: behaviour and live verification |
+| [Workflows](docs/WORKFLOWS.md) | n8n workflows, security, idempotency, tested scenarios |
+| [Security](docs/SECURITY.md) | Access model, secrets, validation, known limitations |
+| [Test report](docs/TEST_REPORT.md) | Mocked vs live tests, defects found and fixed |
+| [Case study](docs/CASE_STUDY.md) | Problem, solution, engineering challenges, verified outcomes |
+| [Demo script](docs/DEMO_SCRIPT.md) | 8–10 minute walkthrough |
+
+## Limitations
+
+- **Single owner.** No user accounts or roles; one shared owner password. Activities are not attributed to a person.
+- **Public read access.** Visitors can read all demo data: never load real prospects into the public deployment.
+- **AI:** OpenAI is unit-tested only. Gemini qualification is verified live; Gemini outreach was blocked by the free-tier quota during testing (format verified). A free-tier Gemini key (20 requests/day) is too small for a public demo.
+- **Clay person enrichment** is implemented but not verified live; its credit cost is unknown.
+- **Rate limiting** covers login only and is per server instance; use Vercel Firewall rules for global limits.
+- **No Content-Security-Policy** yet.
+- **Not deployed yet:** the Vercel/hosted-n8n setup is documented but has not been performed; n8n was verified on a local instance.
+- No load testing; no business results (reply rates, pipeline) are claimed.

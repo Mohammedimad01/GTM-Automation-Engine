@@ -37,13 +37,15 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `drizzle/`: generated SQL migrations (never edit an applied one)
 - `scripts/`: migrate and seed (tooling)
 - `src/server/ai/`: provider abstraction; `src/server/automation/`: n8n runs/auth/idempotency
+- `src/server/clay/`, `src/server/hubspot/`: integrations; `src/server/analytics.ts`: Analytics page data
+- `src/proxy.ts` + `src/lib/auth/` + `src/server/auth.ts` + `src/components/auth/`: owner session and access control
 - `n8n/`: generated, importable workflows (no secrets)
 - `docs/`: architecture, database, API, workflows, integrations, deployment
 
 ## Rules (mandatory)
 1. Work phase by phase; wait for the user's approval between phases.
 2. Inspect files before modifying them. Don't rewrite working code needlessly.
-3. App code never reads `process.env` outside `src/lib/env.ts` (tooling in `scripts/`, `drizzle.config.ts` is the exception). Never import `@/lib/env` from a Client Component.
+3. App code never reads `process.env` outside `src/lib/env.ts` (exceptions: tooling in `scripts/`, `drizzle.config.ts`, and `src/proxy.ts`, which can't import the `server-only` env module and reads only `NODE_ENV`, `OWNER_PASSWORD`, `AUTH_SECRET`). Never import `@/lib/env` from a Client Component.
 4. Never commit `.env*` files except `.env.example`. Never print secret values in logs, errors or API responses.
 5. Validate every API input and every AI response with Zod.
 6. Handle loading, empty, success and error states in every UI.
@@ -61,6 +63,8 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 18. Never add a "send" operation for outreach: drafts are approved by a human and sent outside the app.
 19. n8n-facing endpoints authenticate with the shared secret (start) or a per-run token (steps) and must stay idempotent. Regenerate workflow JSON with `npm run n8n:build`, never by hand.
 20. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
+21. Access: visitors are read-only; every write and every paid/external call is owner-only. The policy lives in `src/lib/auth/session.ts` (`accessDecision`), is applied by `src/proxy.ts` and re-checked by `handle()`. New write controls go inside `<OwnerOnly>`; new server-side side effects that call paid APIs check `isOwner()`.
+22. Never call paid or external services (AI, Clay, HubSpot) from tests; live checks need the user's approval and a budget. Production holds fictional demo data only.
 
 ## Databases (Neon branches)
 | Branch | Id | Used by |
@@ -95,8 +99,13 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
   - Existing tables only: integrations, lead_external_links, integration_sync_logs (+ `crm_synced` activity)
   - Tests/demos use the fake HubSpot (`src/test/fake-hubspot.ts`, `npm run hubspot:fake`); never write to a real CRM without the user's approval
   - Apollo deferred
-- [ ] Phase 7 (MVP scope): analytics views, Vercel deployment on `main`, final docs.
-- Deferred (post-MVP): authentication and team members, `company_updated`/`company_deleted`
+- [x] **Phase 7: MVP release preparation**
+  - Audit; owner sign-in + read-only public demo (proxy + `handle()` + `<OwnerOnly>`), security headers, minimal public health
+  - Analytics page from real data; Gemini verified live (thinking headroom, 60 s timeout, transient retry, quota message)
+  - 12-step browser E2E (live Clay, Gemini, HubSpot), n8n re-verified on 2.35.7, UI sweep desktop/mobile
+  - Docs: SETUP, DEPLOYMENT, SECURITY, TEST_REPORT, CASE_STUDY, DEMO_SCRIPT, diagrams, screenshots
+  - Not done yet: the actual Vercel/hosted-n8n deployment (documented in docs/DEPLOYMENT.md)
+- Deferred (post-MVP): user accounts, roles and team members, `company_updated`/`company_deleted`
   activity types (skipped by decision; no migration), Apollo, text-search indexes,
   a UI toggle for auto-enrichment (needs a workspace settings column → migration).
 
@@ -104,6 +113,7 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
 - Use the `gtm-automation-engine` cloud environment: it allows `api.c-15.us-east-1.aws.neon.tech`
   (the host Neon's HTTP driver calls for every branch in this project), the main endpoint host, `ui.shadcn.com`,
   `api.clay.com` (its key is a network secret injected by the proxy: the app needs `CLAY_API_KEY` set to any placeholder),
-  `api.hubapi.com` and `developers.hubspot.com`.
+  `api.hubapi.com`, `developers.hubspot.com` and `generativelanguage.googleapis.com` (Gemini key: network secret in
+  the `x-goog-api-key` header; the app needs `GEMINI_API_KEY` set to a placeholder).
 - Node's fetch ignores HTTPS_PROXY by default there: prefix DB commands with `NODE_USE_ENV_PROXY=1`
   (e.g. `NODE_USE_ENV_PROXY=1 npm run db:migrate`). Not needed on a local machine.

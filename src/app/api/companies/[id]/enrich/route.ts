@@ -6,6 +6,9 @@ import { getCompany } from "@/server/companies";
 import { handle, ok, parseId, readOptionalJson } from "@/server/http";
 import { getCurrentWorkspace } from "@/server/workspace";
 
+/** Vercel function limit (seconds): Waits for the Clay run (up to ~60 s). */
+export const maxDuration = 120;
+
 const bodySchema = z.object({ overwrite: z.boolean().optional().default(false) }).strict();
 
 /**

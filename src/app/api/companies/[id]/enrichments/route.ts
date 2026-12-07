@@ -1,5 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 
+import { isOwner } from "@/server/auth";
 import { listCompanyEnrichments, refreshOpenEnrichments } from "@/server/clay/enrichment";
 import { getCompany } from "@/server/companies";
 import { NotFoundError } from "@/server/errors";
@@ -12,6 +13,6 @@ export const GET = handle(async (_r: NextRequest, ctx: RouteContext<"/api/compan
   const id = parseId((await ctx.params).id, "Company");
   const workspace = await getCurrentWorkspace();
   if (!(await getCompany(workspace.id, id))) throw new NotFoundError("Company");
-  await refreshOpenEnrichments(workspace.id).catch(() => undefined);
+  if (await isOwner()) await refreshOpenEnrichments(workspace.id).catch(() => undefined); // calls Clay: owner only
   return ok(await listCompanyEnrichments(workspace.id, id, 50));
 });

@@ -5,6 +5,9 @@ import { handle, ok, parseId, readJson } from "@/server/http";
 import { syncLeadToHubSpot } from "@/server/hubspot/sync";
 import { getCurrentWorkspace } from "@/server/workspace";
 
+/** Vercel function limit (seconds): HubSpot call with retries on 429/5xx. */
+export const maxDuration = 60;
+
 const bodySchema = z
   .object({
     /** Must be true: a person approved sending this lead to the CRM. Nothing is synced automatically. */

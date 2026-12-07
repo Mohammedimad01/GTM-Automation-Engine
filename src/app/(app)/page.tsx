@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Building2, FileUp, Gauge, Target, UserCheck, Users } from "lucide-react";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { BarList, type BarDatum } from "@/components/dashboard/bar-list";
 import { ActivityList } from "@/components/shared/activity-list";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -44,7 +45,12 @@ async function Dashboard() {
         value={formatNumber(t.qualifiedLeads)}
         hint={t.leads ? `${formatPercent(t.qualifiedLeads, t.leads)} of leads · status Qualified or later` : "Status Qualified or later"}
       />
-      <StatCard label="High-fit leads" icon={Target} value={formatNumber(t.highFitLeads)} hint={t.scoredLeads ? `of ${formatNumber(t.scoredLeads)} AI-scored leads` : "Set by AI scoring (Phase 4)"} />
+      <StatCard
+        label="High-fit leads"
+        icon={Target}
+        value={formatNumber(t.highFitLeads)}
+        hint={t.scoredLeads ? `of ${formatNumber(t.scoredLeads)} AI-scored leads` : "Set by AI qualification"}
+      />
       <StatCard
         label="Avg. ICP score"
         icon={Gauge}
@@ -65,11 +71,13 @@ async function Dashboard() {
           description="Charts and activity appear once leads are in the database. Import a CSV or add leads manually to get started."
           action={
             <div className="flex gap-2">
-              <Button asChild>
-                <Link href="/leads/import">
-                  <FileUp aria-hidden /> Import CSV
-                </Link>
-              </Button>
+              <OwnerOnly>
+                <Button asChild>
+                  <Link href="/leads/import">
+                    <FileUp aria-hidden /> Import CSV
+                  </Link>
+                </Button>
+              </OwnerOnly>
               <Button asChild variant="outline">
                 <Link href="/leads">Go to leads</Link>
               </Button>
@@ -120,7 +128,7 @@ async function Dashboard() {
           <CardHeader>
             <CardTitle>Qualification</CardTitle>
             <CardDescription>
-              {t.scoredLeads ? `ICP fit of ${formatNumber(t.scoredLeads)} scored leads` : "No leads scored yet. AI scoring arrives in Phase 4."}
+              {t.scoredLeads ? `ICP fit of ${formatNumber(t.scoredLeads)} scored leads` : "No leads scored yet. Qualify a lead from its page."}
             </CardDescription>
           </CardHeader>
           <CardContent>

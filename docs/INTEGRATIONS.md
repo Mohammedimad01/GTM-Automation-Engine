@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Neon PostgreSQL | Primary database (`main` = production, `dev` = development/tests) | `DATABASE_URL`, `TEST_DATABASE_URL` | **Working**: migrations, live queries and integration tests pass on `dev` |
 | OpenAI | Qualification and outreach (Structured Outputs) | `OPENAI_API_KEY`, `OPENAI_MODEL` | **Implemented, not yet verified live**: request/response handling unit-tested with mocked HTTP; no API key in the build environment |
-| Google Gemini | Qualification and outreach (JSON Schema output) | `GEMINI_API_KEY`, `GEMINI_MODEL` | **Implemented, not yet verified live**: same as above |
+| Google Gemini | Qualification and outreach (JSON Schema output) | `GEMINI_API_KEY`, `GEMINI_MODEL` | **Qualification verified live** (2026-12-07, see [Gemini live verification](#gemini-live-verification)). Outreach: request format verified live; full in-app generation blocked by the free-tier daily quota |
 | Mock AI provider | Deterministic offline provider for tests and keyless demos | `AI_PROVIDER=mock` | Working; **refused in production**; results are labelled "Mock AI · deterministic test output" |
 | n8n | Workflow automation | `N8N_WEBHOOK_BASE_URL`, `N8N_WEBHOOK_SECRET`, `APP_BASE_URL`, `N8N_AUTO_QUALIFY` | **Verified** end to end against a real n8n 2.35.7 instance (see [WORKFLOWS.md](WORKFLOWS.md)) |
 | HubSpot | CRM contact sync (approved leads only) | `HUBSPOT_ACCESS_TOKEN` | **Verified live** (2026-12-07): connection check, contact create, then update of the same contact (one contact in HubSpot, no duplicate). Error paths tested against a mocked HubSpot API |
@@ -19,10 +19,28 @@ All AI calls go through `src/server/ai` (server-only; keys never reach the brows
 - **Default and fallback:** `AI_PROVIDER` picks the default; `AI_FALLBACK_PROVIDER` is tried on outages (timeout, 429, 5xx). Auth errors, refusals and bad requests are **not** hidden behind a fallback. The lead page lets you choose any configured provider per run.
 - **Structured output:** each request carries a JSON Schema generated from the Zod contract (`src/lib/qualification.ts`, `src/lib/outreach.ts`). OpenAI uses `response_format: json_schema` (strict); Gemini uses `responseMimeType: application/json` + `responseJsonSchema`.
 - **Validation:** every response is parsed and validated with Zod. Invalid output gets one repair attempt (the validation errors are sent back); still invalid → error, nothing saved.
-- **Timeouts:** `AI_TIMEOUT_MS` (default 30 s) per call.
+- **Timeouts and retries:** `AI_TIMEOUT_MS` (default 60 s) per call. A transient error (429, 5xx, network) is retried once on the same provider after 1.5 s, then the fallback provider is tried. Timeouts and daily-quota errors are not retried.
+- **Thinking models:** Gemini 3.x and OpenAI reasoning models spend "thinking" tokens from the same output budget. The providers add 4,096 tokens of headroom and Gemini runs with `thinkingLevel: "low"` (2.5 models: `thinkingBudget: 1024`), so the JSON is never cut off. Found live: without it, a real qualification ended with `MAX_TOKENS`.
 - **Logging:** each call logs `{ task, provider, model, latencyMs, usage, outcome }` (never prompts or keys). Token usage and latency are also stored in the activity record of each qualification and draft.
 - **Models:** `OPENAI_MODEL` (default `gpt-5.6`) and `GEMINI_MODEL` (default `gemini-3.5-flash`). These defaults could not be confirmed against the providers' model lists from the build environment, so check them and override if needed.
 - **Privacy:** prompts include the lead's name, title, location, email **domain** (not the address), notes and company facts. Phone numbers and full email addresses are not sent.
+
+### Gemini live verification
+
+Run on 2026-12-07 with a **free-tier** Gemini API key (requests are made by the app, the key is injected server-side):
+
+| Check | Result |
+| --- | --- |
+| Model availability | `gemini-3.5-flash` (the default) exists: `GET /v1beta/models/gemini-3.5-flash` → 200 |
+| `npm run ai:smoke -- gemini` | Score 70, every criterion with a basis; company size and business characteristics reported as **unknown/missing** (not counted as matches). 10.7 s, 692 input / 302 output tokens |
+| In-app qualification (end-to-end test lead at a Clay-enriched company) | Score **95 / High fit**, 6 criteria (5 verified, 1 assumption), 3 missing lead fields listed. 11–24 s, ~1,156 input / ~430 output tokens |
+| Model reported by Google | Requests for `gemini-3.5-flash` were answered by `gemini-3.6-flash`; the app stores the model Google reports |
+| Outreach request (exact JSON schema) | 200, valid JSON |
+| In-app outreach generation | Not completed live: the key's free tier allows **20 generate requests per day**, used up by the testing. The edit/approve flow was verified with the labelled mock provider |
+
+Findings fixed during the test: thinking tokens exhausting the output budget (`MAX_TOKENS`), a 30 s timeout that was too short, no retry on a single transient 503, and a misleading "try again shortly" message for a daily quota (now "quota exhausted").
+
+**For a public demo, use a paid-tier key** (or OpenAI): 20 requests a day is not enough.
 
 ### Verifying live
 

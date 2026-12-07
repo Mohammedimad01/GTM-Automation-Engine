@@ -22,11 +22,37 @@ users ──< workspaces (owner)
 
 `──<` means one-to-many. Every business table hangs off a **workspace** (the tenant boundary), so one database can later serve several teams or clients.
 
+### Diagram
+
+```mermaid
+erDiagram
+  users ||--o{ workspaces : owns
+  workspaces ||--o{ companies : has
+  workspaces ||--o{ leads : has
+  workspaces ||--o{ icp_profiles : has
+  workspaces ||--o{ activities : logs
+  workspaces ||--o{ workflows : has
+  workspaces ||--o{ integrations : has
+  companies ||--o{ company_enrichments : "enrichment history"
+  companies |o--o{ leads : employs
+  leads ||--o{ qualification_results : "scored by"
+  icp_profiles |o--o{ qualification_results : "against"
+  leads ||--o{ outreach_drafts : "drafts for"
+  qualification_results |o--o{ outreach_drafts : "based on"
+  leads ||--o{ lead_external_links : "linked to"
+  integrations ||--o{ lead_external_links : "e.g. HubSpot contact id"
+  integrations ||--o{ integration_sync_logs : "every sync attempt"
+  workflows ||--o{ workflow_executions : runs
+  leads |o--o{ workflow_executions : "run for"
+  leads |o--o{ activities : about
+  companies |o--o{ activities : about
+```
+
 ## Tables
 
 | Table | Purpose | Key rules |
 | --- | --- | --- |
-| `users` | People who can sign in (auth comes later; one owner is seeded) | Email unique, case-insensitive |
+| `users` | Workspace owner (one is seeded). Sign-in is a single owner password (see SECURITY.md); per-user accounts are post-MVP | Email unique, case-insensitive |
 | `workspaces` | Tenant boundary | `slug` unique; owner can't be deleted while owning a workspace (`RESTRICT`) |
 | `companies` | Accounts we prospect into | Domain unique per workspace (case-insensitive); employee count ≥ 0 |
 | `company_enrichments` | Append-only history of every enrichment attempt (Clay, Apollo, manual, AI) | Records provider, status, fields changed, raw payload |
@@ -118,4 +144,4 @@ No schema changes or migrations were needed.
 | --- | --- |
 | Neon project | `gtm-automation-engine` (AWS us-east-1, Postgres 17), branches `main` (production) and `dev` |
 | Migrations applied | `0000_initial_schema`, `0001_updated_at_triggers` |
-| Seeded | 1 owner user, `default` workspace. No leads, companies or metrics (test data from Phase 3 verification was removed). |
+| Seeded | 1 owner user and the `default` workspace on both branches (verified 2026-12-07). Production holds no leads or companies yet; `dev` holds the end-to-end and n8n test records used for screenshots. |

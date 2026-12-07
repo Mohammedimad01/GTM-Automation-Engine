@@ -7,6 +7,9 @@ import { AppError } from "@/server/errors";
 import { handle, ok, readJson } from "@/server/http";
 import { getCurrentWorkspace } from "@/server/workspace";
 
+/** Vercel function limit (seconds): after() keeps polling Clay for up to 3 minutes to apply results. */
+export const maxDuration = 300;
+
 const bodySchema = z
   .object({
     /** Explicit companies (max 100), or omit to enrich up to 100 incomplete companies. */

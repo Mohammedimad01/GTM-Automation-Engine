@@ -1,7 +1,15 @@
 import { formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type BarDatum = { key: string; label: string; count: number; /** Neutral gray: absence of data (e.g. "Not scored"). */ muted?: boolean };
+export type BarDatum = {
+  key: string;
+  label: string;
+  count: number;
+  /** Neutral gray: absence of data (e.g. "Not scored"). */
+  muted?: boolean;
+  /** Red: failures, so they never read as success. */
+  destructive?: boolean;
+};
 
 /**
  * Horizontal bar list for one series of counts (dataviz spec: bars ≤24px thick,
@@ -28,7 +36,7 @@ export function BarList({ data, total, unit = "leads", label }: { data: BarDatum
             <span className="flex min-w-0 items-center gap-2">
               {d.count > 0 ? (
                 <span
-                  className={cn("h-4 min-w-1 rounded-r-[4px] transition-opacity group-hover:opacity-80", d.muted ? "bg-muted-foreground/50" : "bg-primary")}
+                  className={cn("h-4 min-w-1 rounded-r-[4px] transition-opacity group-hover:opacity-80", d.destructive ? "bg-destructive" : d.muted ? "bg-muted-foreground/50" : "bg-primary")}
                   style={{ width: `${(d.count / max) * 100}%` }}
                   aria-hidden
                 />

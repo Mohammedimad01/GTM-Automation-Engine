@@ -8,6 +8,7 @@ REST endpoints are Next.js Route Handlers in `src/app/api`. They are thin: valid
 | --- | --- |
 | Success | `{ "data": … }` (lists add `"pagination": { page, pageSize, total, totalPages }`) |
 | Error | `{ "error": { "code", "message", "fields"? } }`, where `fields` maps a field name to a message |
+| Access | Visitors may only read (`GET`). Every write, plus `/api/enrichments/clay*` and `/api/integrations/*`, needs the owner session cookie (`401 owner_required` otherwise). `/api/automation/*` uses n8n's own credentials. Cross-site browser writes → `403`. See [SECURITY.md](SECURITY.md) |
 | Workspace | Every request acts on the current workspace (today: the seeded `default` workspace). Records in other workspaces are reported as **404**, never 403, so their existence isn't revealed. |
 | IDs | UUIDs. A malformed id returns 404 without querying the database. |
 | Unknown fields | Rejected (400). Clients can't set `workspaceId`, `icpScore`, etc. |
@@ -17,12 +18,26 @@ REST endpoints are Next.js Route Handlers in `src/app/api`. They are thin: valid
 | --- | --- |
 | 200 / 201 | OK / created |
 | 400 | Malformed JSON, invalid fields (`code: invalid_request`) |
+| 401 | `owner_required` (read-only visitor), `invalid_password` (login) |
+| 403 | `cross_site_request` (browser write from another origin) |
 | 404 | Not found (or in another workspace) |
 | 409 | Conflict: duplicate email/domain, or data changed during an import |
 | 422 | Business rule: e.g. company not in this workspace, lead would have no identity |
+| 429 | `too_many_attempts` (login: 5 per 15 minutes per IP) |
 | 500 | Unexpected error (with reference id) |
 | 502 / 503 / 504 | AI provider error / unavailable or not configured / timeout |
 | 503 | Database unreachable / workspace not seeded / automation not configured |
+
+## Authentication (owner)
+
+| Endpoint | Notes |
+| --- | --- |
+| `POST /api/auth/login` `{ password }` | Owner sign-in. Sets the `gtm_owner` cookie (httpOnly, SameSite=Lax, Secure in production, 7 days). 401 wrong password (+750 ms delay), 429 after 5 failures in 15 minutes, 503 `login_not_configured` without `OWNER_PASSWORD`/`AUTH_SECRET` |
+| `POST /api/auth/logout` | Clears the cookie |
+
+With neither variable set and `NODE_ENV` ≠ production (local development, tests), every request is treated as the owner.
+
+Long-running routes set `maxDuration` for Vercel: AI qualification/outreach and Clay waits 120 s, HubSpot sync 60 s, bulk Clay 300 s. AI errors add `ai_quota_exceeded` (503) when a provider's plan quota is exhausted.
 
 ## Leads
 
@@ -192,7 +207,7 @@ Live metrics for the workspace: `totals { leads, qualifiedLeads, highFitLeads, s
 ## Health
 
 ### `GET /api/health`
-Runs a live query and reports which integrations have credentials set (names and booleans only).
+Runs a live query against the database. Public callers (uptime monitors) get only `{ "status": "ok", "time": "…", "database": { "status": "connected" } }`. The signed-in owner also gets database details and which integrations have credentials set (names and booleans only):
 
 ```json
 {
@@ -203,4 +218,8 @@ Runs a live query and reports which integrations have credentials set (names and
 }
 ```
 
-200 healthy (or DB not configured), 503 `status: "degraded"` when the database query fails, 500 invalid environment.
+200 healthy (or DB not configured), 503 `status: "degraded"` when the database query fails, 500 invalid environment (details only in server logs). Always `cache-control: no-store`.
+
+## Analytics
+
+The Analytics page (`/analytics`) is server-rendered from `getAnalyticsMetrics()` (`src/server/analytics.ts`) plus the dashboard metrics: AI qualification runs by provider, Clay runs/fields/credits, drafts by status and channel, HubSpot syncs (created/updated/failed, linked leads), n8n runs per workflow (succeeded/failed/in progress) and leads added per week. There is no separate JSON endpoint.

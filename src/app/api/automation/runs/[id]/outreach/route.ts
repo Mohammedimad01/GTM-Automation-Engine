@@ -5,6 +5,9 @@ import { outreachStepSchema } from "@/lib/validation/automation";
 import { authenticateRun, runOutreachStep } from "@/server/automation/runs";
 import { handle, ok, parseId, readOptionalJson } from "@/server/http";
 
+/** Vercel function limit (seconds): n8n step: AI draft generation (up to 60 s). */
+export const maxDuration = 120;
+
 /**
  * POST /api/automation/runs/:id/outreach   (Bearer run token)
  * AI personalization → save draft with status "draft" (awaiting human approval). Never sends.

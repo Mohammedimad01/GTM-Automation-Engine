@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { outreachAiSchema, outreachSchemaFor } from "@/lib/outreach";
 import { categoryForScore, qualificationAiSchema } from "@/lib/qualification";
 
-import { GeminiProvider } from "./gemini";
+import { GEMINI_THINKING_HEADROOM_TOKENS, GeminiProvider, geminiThinkingConfig } from "./gemini";
 import { generateStructured } from "./index";
 import { toProviderJsonSchema } from "./json-schema";
 import { MockProvider } from "./mock";
-import { OpenAiProvider } from "./openai";
+import { OPENAI_REASONING_HEADROOM_TOKENS, OpenAiProvider } from "./openai";
 import { AiProviderError, type AiProvider, type CompletionRequest } from "./types";
 
 // All keys and responses below are fake fixtures; no network calls are made.
@@ -66,7 +66,7 @@ describe("OpenAiProvider", () => {
     expect(url).toBe("https://api.openai.com/v1/chat/completions");
     expect((init!.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
     expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { name: "lead_qualification", strict: true } });
-    expect(body.max_completion_tokens).toBe(500);
+    expect(body.max_completion_tokens).toBe(500 + OPENAI_REASONING_HEADROOM_TOKENS); // reasoning tokens count against the limit
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 50, totalTokens: 150 });
   });
 
@@ -110,7 +110,11 @@ describe("GeminiProvider", () => {
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent");
     expect((init!.headers as Record<string, string>)["x-goog-api-key"]).toBe("g-key");
     expect(String(url)).not.toContain("g-key");
-    expect(body.generationConfig).toMatchObject({ responseMimeType: "application/json", maxOutputTokens: 500 });
+    expect(body.generationConfig).toMatchObject({
+      responseMimeType: "application/json",
+      maxOutputTokens: 500 + GEMINI_THINKING_HEADROOM_TOKENS, // thinking tokens count against the limit
+      thinkingConfig: { thinkingLevel: "low" },
+    });
     expect(body.generationConfig.responseJsonSchema.type).toBe("object");
     expect(result).toMatchObject({ model: "gemini-x", usage: { inputTokens: 80, outputTokens: 40, totalTokens: 120 } });
   });
@@ -146,6 +150,7 @@ const base = {
   schemaName: "q",
   providerSchema: qualificationAiSchema,
   schema: qualificationAiSchema,
+  retryDelayMs: 0,
 };
 
 describe("generateStructured", () => {
@@ -171,10 +176,24 @@ describe("generateStructured", () => {
     await expect(generateStructured({ ...base, providers: [p] })).rejects.toMatchObject({ kind: "invalid_output" });
   });
 
-  it("falls back to the next provider on an outage", async () => {
-    const down = fakeProvider("openai", [async () => Promise.reject(new AiProviderError("openai", "unavailable", "503"))]);
+  it("retries a transient error once on the same provider, then succeeds", async () => {
+    const flaky = fakeProvider("gemini", [async () => Promise.reject(new AiProviderError("gemini", "unavailable", "503 overloaded")), async () => JSON.stringify(validQualification)]);
+    const result = await generateStructured({ ...base, providers: [flaky] });
+    expect(result).toMatchObject({ provider: "gemini", attempts: 2 });
+  });
+
+  it("does not retry a timeout on the same provider (the full timeout was already spent)", async () => {
+    const slow = fakeProvider("gemini", [async () => Promise.reject(new AiProviderError("gemini", "timeout", "timed out"))]);
+    await expect(generateStructured({ ...base, providers: [slow] })).rejects.toMatchObject({ kind: "timeout" });
+    expect(slow.calls).toHaveLength(1);
+  });
+
+  it("falls back to the next provider when the outage persists", async () => {
+    const outage = async () => Promise.reject(new AiProviderError("openai", "unavailable", "503"));
+    const down = fakeProvider("openai", [outage, outage]);
     const up = fakeProvider("gemini", [async () => JSON.stringify(validQualification)]);
     expect((await generateStructured({ ...base, providers: [down, up] })).provider).toBe("gemini");
+    expect(down.calls).toHaveLength(2);
   });
 
   it("does not hide auth errors behind a fallback", async () => {
@@ -242,5 +261,12 @@ describe("contracts", () => {
       );
       expect(outreachSchemaFor(channel).safeParse(JSON.parse(text)).success).toBe(true);
     }
+  });
+});
+
+describe("Gemini thinking configuration", () => {
+  it("uses a thinking level for Gemini 3.x and a token budget for 2.5", () => {
+    expect(geminiThinkingConfig("gemini-3.5-flash")).toEqual({ thinkingLevel: "low" });
+    expect(geminiThinkingConfig("gemini-2.5-flash")).toEqual({ thinkingBudget: 1024 });
   });
 });

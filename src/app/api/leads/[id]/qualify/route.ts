@@ -6,6 +6,9 @@ import { handle, ok, parseId, readOptionalJson } from "@/server/http";
 import { qualifyLead } from "@/server/qualification";
 import { getCurrentWorkspace } from "@/server/workspace";
 
+/** Vercel function limit (seconds): AI call (up to 60 s) plus optional Clay enrichment first (up to 45 s). */
+export const maxDuration = 120;
+
 const bodySchema = z
   .object({
     provider: z.enum(AI_PROVIDERS).optional(),

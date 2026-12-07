@@ -104,4 +104,25 @@ Saving and status updates happen inside the app rather than as separate n8n call
 | 10 | App API without secret / with a forged run token | 401 / 401 |
 | 11 | n8n stopped | App retried, then recorded "Could not reach n8n" |
 
+### Re-verification for the release (2026-12-07, real n8n 2.35.7, local)
+
+Same setup as above: the committed `n8n/*.workflow.json` files imported unchanged, two Header Auth credentials, both workflows published, the app on the Neon **dev** branch. The AI step used the labelled **mock** provider (the n8n plumbing is what's under test; live Gemini qualification was verified separately, see [INTEGRATIONS.md](INTEGRATIONS.md#gemini-live-verification)).
+
+| # | Scenario | Result |
+| --- | --- | --- |
+| 1 | App → n8n qualification | Run `succeeded`, n8n execution #1; lead New → Qualified, score saved, activity logged |
+| 2 | Same `Idempotency-Key` again | `replay: true`, n8n not called |
+| 3 | Duplicate webhook delivery (same `runId`) | `duplicate: true`, "nothing was processed twice" |
+| 4 | Wrong webhook token | 403 from n8n |
+| 5 | Invalid `leadId` | 400 "leadId (UUID) is required" |
+| 6 | `callbackBaseUrl` pointing elsewhere | 400 "does not match the configured APP_URL" |
+| 7 | Outreach for an unqualified lead | Run `failed`: `[Retrieve Qualification Result] HTTP 422: This lead has not been qualified yet` |
+| 8 | Outreach for a qualified lead | Run `succeeded`, draft saved with status `draft` (awaiting approval) |
+| 9 | External trigger, same `idempotencyKey` twice | One run; the second call answered `duplicate: true` |
+| 10 | App API without secret / forged run token | 401 / 401 |
+| 11 | Unknown lead via external trigger | n8n reported the failure (502 to the caller); no run is created for a lead that doesn't exist in the workspace |
+| 12 | n8n stopped | App retried, then recorded `[Trigger n8n webhook] Could not reach n8n` (≈4 s) |
+
+Persistence checked afterwards: 4 runs in the Automation Center with their n8n execution ids and errors, 2 qualification results (runs 1 and 9), 1 draft awaiting approval, lead status Qualified. On the n8n side every execution finished as `success`, including run 7: its failure path ("Report Failure") is a handled branch, so n8n shows success while the app records the run as failed with the reason.
+
 Automated equivalents (no n8n needed) run in `npm run test:db` (`src/server/automation/automation.integration.test.ts`).

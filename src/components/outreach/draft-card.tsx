@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2, Mail, RefreshCw, Save, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { ProviderBadge } from "@/components/qualification/qualification-panel";
 import { LocalTime } from "@/components/shared/local-time";
 import { Badge } from "@/components/ui/badge";
@@ -93,6 +94,7 @@ export function DraftCard({ draft }: { draft: DraftView }) {
             {body.length}/{LINKEDIN_NOTE_MAX}
           </span>
         ) : null}
+        <OwnerOnly>
         <div className="ml-auto flex flex-wrap gap-2">
           {dirty ? (
             <Button size="sm" onClick={save} disabled={!!busy || tooLong || !body.trim()}>
@@ -113,6 +115,7 @@ export function DraftCard({ draft }: { draft: DraftView }) {
             </Button>
           ) : null}
         </div>
+        </OwnerOnly>
       </div>
 
       {draft.status === "approved" && !dirty ? (

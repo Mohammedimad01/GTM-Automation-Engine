@@ -5,6 +5,7 @@ import { AiProviderError, type AiProvider, type CompletionRequest, type Completi
 
 /** Configurable via OPENAI_MODEL; verify the current model list at platform.openai.com. */
 export const DEFAULT_OPENAI_MODEL = "gpt-5.6";
+export const OPENAI_REASONING_HEADROOM_TOKENS = 4096;
 
 type ChatCompletion = {
   model?: string;
@@ -35,7 +36,8 @@ export class OpenAiProvider implements AiProvider {
           { role: "user", content: req.prompt },
         ],
         response_format: { type: "json_schema", json_schema: { name: req.schemaName, schema: req.jsonSchema, strict: true } },
-        max_completion_tokens: req.maxOutputTokens,
+        // Reasoning models count reasoning tokens against this limit; give them room so the JSON is never cut off.
+        max_completion_tokens: req.maxOutputTokens + OPENAI_REASONING_HEADROOM_TOKENS,
       },
       req.signal,
     )) as ChatCompletion;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { FileUp, Plus } from "lucide-react";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { AddLeadButton } from "@/components/leads/add-lead-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { TableSkeleton } from "@/components/shared/table-skeleton";
@@ -22,7 +23,7 @@ export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
         title="Leads"
         description="Add, import, search and manage prospects."
         actions={
-          <>
+          <OwnerOnly>
             <Button asChild variant="outline">
               <Link href="/leads/import">
                 <FileUp aria-hidden /> Import CSV
@@ -37,7 +38,7 @@ export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
             >
               <AddLeadAction />
             </Suspense>
-          </>
+          </OwnerOnly>
         }
       />
       <Suspense

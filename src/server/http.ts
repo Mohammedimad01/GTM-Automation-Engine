@@ -7,7 +7,10 @@ import { z } from "zod";
 import { fieldErrors } from "@/lib/validation/common";
 import { redactSecrets } from "@/lib/redact";
 
+import { accessDecision } from "@/lib/auth/session";
+
 import { AiProviderError } from "./ai/types";
+import { isOwner, OwnerRequiredError } from "./auth";
 import { ClayError } from "./clay/client";
 import { HubSpotError } from "./hubspot/client";
 import { AppError, fromDatabaseError, ValidationError } from "./errors";
@@ -63,7 +66,10 @@ function fromAiError(error: AiProviderError): AppError {
     case "auth":
       return new AppError(502, "ai_auth", `The ${p} API rejected the credentials. Check the API key.`);
     case "rate_limit":
-      return new AppError(503, "ai_rate_limited", `The ${p} API is rate-limiting requests. Try again shortly.`);
+      // A daily/plan quota (e.g. Gemini free tier: 20 requests/day) won't clear "shortly": say so.
+      return /quota|billing/i.test(error.message)
+        ? new AppError(503, "ai_quota_exceeded", `The ${p} API quota is exhausted (check the plan and billing for this API key). Try again after the quota resets or use another provider.`)
+        : new AppError(503, "ai_rate_limited", `The ${p} API is rate-limiting requests. Try again shortly.`);
     case "timeout":
       return new AppError(504, "ai_timeout", `The ${p} API did not respond in time. Try again.`);
     case "unavailable":
@@ -122,6 +128,11 @@ export function errorResponse(error: unknown): NextResponse {
 export function handle<Args extends unknown[]>(fn: (...args: Args) => Promise<Response>) {
   return async (...args: Args): Promise<Response> => {
     try {
+      // Authorization (defence in depth behind proxy.ts): visitors may only read.
+      const request = args[0] instanceof Request ? args[0] : null;
+      if (request && accessDecision(request.method, new URL(request.url).pathname, await isOwner()) !== "allow") {
+        throw new OwnerRequiredError();
+      }
       return await fn(...args);
     } catch (error) {
       // Let Next.js handle its own control-flow signals (prerender bail-out from

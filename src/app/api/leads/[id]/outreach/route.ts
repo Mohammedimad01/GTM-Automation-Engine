@@ -7,6 +7,9 @@ import { getLead } from "@/server/leads";
 import { generateDraft, listDrafts } from "@/server/outreach";
 import { getCurrentWorkspace } from "@/server/workspace";
 
+/** Vercel function limit (seconds): AI draft generation (up to 60 s per attempt). */
+export const maxDuration = 120;
+
 /** GET /api/leads/:id/outreach: all drafts for the lead, newest first. */
 export const GET = handle(async (_r: NextRequest, ctx: RouteContext<"/api/leads/[id]/outreach">) => {
   await connection();

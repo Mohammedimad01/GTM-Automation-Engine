@@ -3,14 +3,27 @@ import "server-only";
 import { postJson } from "./http";
 import { AiProviderError, type AiProvider, type CompletionRequest, type CompletionResult, type FetchLike } from "./types";
 
-/** Configurable via GEMINI_MODEL; verify the current model list at ai.google.dev. */
+/** Configurable via GEMINI_MODEL. Verified to exist via the models API on 2026-12-07. */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+
+/**
+ * Gemini 2.5+ models "think" before answering, and thinking tokens count against
+ * maxOutputTokens. Without extra room a long prompt can use the whole budget on
+ * thinking and cut the JSON off (seen live: finishReason MAX_TOKENS). So the visible
+ * answer keeps its full budget and thinking gets its own allowance.
+ */
+export const GEMINI_THINKING_HEADROOM_TOKENS = 4096;
+
+/** Gemini 3.x takes a thinking level; 2.5 takes a token budget (both verified against the live API). */
+export function geminiThinkingConfig(model: string): { thinkingLevel: "low" } | { thinkingBudget: number } {
+  return /^gemini-2\./.test(model) ? { thinkingBudget: 1024 } : { thinkingLevel: "low" };
+}
 
 type GenerateContentResponse = {
   modelVersion?: string;
   promptFeedback?: { blockReason?: string };
   candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
-  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number };
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; totalTokenCount?: number };
 };
 
 /** Google Gemini generateContent with JSON Schema structured output. */
@@ -35,7 +48,8 @@ export class GeminiProvider implements AiProvider {
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: req.jsonSchema,
-          maxOutputTokens: req.maxOutputTokens,
+          maxOutputTokens: req.maxOutputTokens + GEMINI_THINKING_HEADROOM_TOKENS,
+          thinkingConfig: geminiThinkingConfig(this.model),
         },
       },
       req.signal,

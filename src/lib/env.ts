@@ -34,6 +34,12 @@ export const serverEnvSchema = z.object({
     z.string().url().startsWith("postgres", "DATABASE_URL must be a postgres:// or postgresql:// URL").optional(),
   ),
 
+  // Owner access (Phase 7). Visitors get a read-only demo; the owner signs in to make changes.
+  /** Owner sign-in password (min 12 characters). */
+  OWNER_PASSWORD: optionalString.pipe(z.string().min(12, "OWNER_PASSWORD must be at least 12 characters").optional()),
+  /** Signs owner session cookies (min 32 characters; changing it signs everyone out). */
+  AUTH_SECRET: optionalString.pipe(z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional()),
+
   // AI providers (Phase 4). "mock" = deterministic offline provider for tests/demos (never in production).
   AI_PROVIDER: z.enum(AI_PROVIDERS).default("openai"),
   /** Optional second provider tried when the default one fails (timeout, 5xx, rate limit). */
@@ -85,6 +91,9 @@ export type AiProviderName = (typeof AI_PROVIDERS)[number];
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
   const result = serverEnvSchema
     .superRefine((env, ctx) => {
+      if (!!env.OWNER_PASSWORD !== !!env.AUTH_SECRET) {
+        ctx.addIssue({ code: "custom", path: ["AUTH_SECRET"], message: "Set both OWNER_PASSWORD and AUTH_SECRET (or neither)" });
+      }
       if (env.NODE_ENV === "production" && (env.AI_PROVIDER === "mock" || env.AI_FALLBACK_PROVIDER === "mock")) {
         ctx.addIssue({ code: "custom", path: ["AI_PROVIDER"], message: "The mock AI provider is not allowed in production" });
       }

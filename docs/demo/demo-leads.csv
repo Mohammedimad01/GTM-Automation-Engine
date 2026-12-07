@@ -1,0 +1,11 @@
+First Name,Last Name,Email,Job Title,Seniority,City,Country,Company,Domain,Industry,Employees,Notes
+Lena,Hartmann,lena.hartmann@northwind-logistics.example,VP Sales,VP,Berlin,Germany,Northwind Logistics,northwind-logistics.example,Software Development,420,Fictional demo record
+Jonas,Weber,jonas.weber@northwind-logistics.example,Head of Revenue Operations,Head,Berlin,Germany,Northwind Logistics,northwind-logistics.example,Software Development,420,Fictional demo record
+Priya,Raman,priya.raman@brightpath-analytics.example,Chief Revenue Officer,C-Level,Munich,Germany,Brightpath Analytics,brightpath-analytics.example,Software Development,180,Fictional demo record
+Tomás,Ortega,tomas.ortega@brightpath-analytics.example,Sales Development Manager,Manager,Munich,Germany,Brightpath Analytics,brightpath-analytics.example,Software Development,180,Fictional demo record
+Amelia,Clarke,amelia.clarke@harbourline-finance.example,VP Sales,VP,London,United Kingdom,Harbourline Finance,harbourline-finance.example,Financial Services,1200,Fictional demo record
+Noah,Fischer,noah.fischer@alpenwerk-manufacturing.example,Procurement Lead,Manager,Stuttgart,Germany,Alpenwerk Manufacturing,alpenwerk-manufacturing.example,Industrial Machinery,3500,Fictional demo record
+Sofia,Lindqvist,sofia.lindqvist@fjordbyte.example,Head of Growth,Head,Stockholm,Sweden,Fjordbyte,fjordbyte.example,Software Development,65,Fictional demo record
+Marco,Bianchi,marco.bianchi@luce-gaming.example,Head of Sales,Head,Milan,Italy,Luce Gaming,luce-gaming.example,Online Gambling,240,Fictional demo record (matches an exclusion rule)
+Hannah,Becker,hannah.becker@stackwise.example,RevOps Analyst,Individual Contributor,Hamburg,Germany,Stackwise,stackwise.example,Software Development,95,Fictional demo record
+Daniel,Okafor,,Founder,C-Level,Berlin,Germany,Quietfield Labs,quietfield-labs.example,,12,Fictional demo record (no email: cannot be synced to HubSpot)

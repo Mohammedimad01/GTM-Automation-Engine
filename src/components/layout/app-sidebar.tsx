@@ -16,7 +16,7 @@ export function AppSidebar() {
         </Suspense>
       </div>
       <div className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">
-        Phase 4+5 · AI & automation
+        GTM Automation Engine · MVP
       </div>
     </aside>
   );

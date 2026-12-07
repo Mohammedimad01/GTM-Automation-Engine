@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { CheckCircle2, CircleDashed, Download, TriangleAlert, Workflow } from "lucide-react";
 
+import { OwnerOnly, ReadOnlyHint } from "@/components/auth/owner-context";
 import { RunWorkflowForm } from "@/components/automation/run-workflow-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListToolbar } from "@/components/shared/list-toolbar";
@@ -121,7 +122,9 @@ async function AutomationCenter({ searchParams }: { searchParams: Promise<Record
                     </dd>
                   </div>
                 </dl>
-                <RunWorkflowForm workflowKey={key} leads={leadOptions} disabled={config.configured ? undefined : "Configure n8n to run workflows from here."} />
+                <OwnerOnly fallback={<ReadOnlyHint>Running workflows is available to the signed-in owner.</ReadOnlyHint>}>
+                  <RunWorkflowForm workflowKey={key} leads={leadOptions} disabled={config.configured ? undefined : "Configure n8n to run workflows from here."} />
+                </OwnerOnly>
               </CardContent>
             </Card>
           );

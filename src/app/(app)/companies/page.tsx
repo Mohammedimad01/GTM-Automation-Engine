@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { OwnerOnly } from "@/components/auth/owner-context";
 import { BulkEnrichButton } from "@/components/clay/bulk-enrich-button";
 import { AddCompanyButton } from "@/components/companies/add-company-button";
 import { PageHeader } from "@/components/shared/page-header";
@@ -18,8 +19,10 @@ export default function CompaniesPage({ searchParams }: PageProps<"/companies">)
         description="Company profiles, enrichment history and associated leads."
         actions={
           <div className="flex gap-2">
-            <BulkEnrichButton />
-            <AddCompanyButton />
+            <OwnerOnly>
+              <BulkEnrichButton />
+              <AddCompanyButton />
+            </OwnerOnly>
           </div>
         }
       />

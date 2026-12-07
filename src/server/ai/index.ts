@@ -13,7 +13,8 @@ import { AiProviderError, type AiProvider, type AiUsage } from "./types";
 export { AiProviderError } from "./types";
 export type { AiProvider, AiUsage } from "./types";
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const TRANSIENT_RETRY_DELAY_MS = 1500;
+const DEFAULT_TIMEOUT_MS = 60_000; // Gemini 3.x qualification measured at ~24 s live; 30 s was too tight
 
 /** Build a provider from server env. Keys never leave the server. */
 export function createProvider(name: AiProviderName, env: ServerEnv = getServerEnv()): AiProvider {
@@ -61,6 +62,8 @@ type StructuredOptions<S extends z.ZodType> = {
   schema: S;
   input?: unknown;
   maxOutputTokens?: number;
+  /** Pause before retrying a transient provider error (tests pass 0). */
+  retryDelayMs?: number;
   /** Explicit provider(s) to use instead of AI_PROVIDER (+ AI_FALLBACK_PROVIDER). For tests: pass instances. */
   providers?: AiProvider[];
   preferredProvider?: AiProviderName;
@@ -90,9 +93,11 @@ function resolveProviders(opts: { providers?: AiProvider[]; preferredProvider?: 
 
 /**
  * Ask an AI provider for JSON matching a schema, then VALIDATE it.
- * - Timeout per call (AI_TIMEOUT_MS, default 30s).
+ * - Timeout per call (AI_TIMEOUT_MS, default 60s).
  * - Invalid JSON/schema → one repair attempt with the validation errors.
- * - Outage-type errors (timeout, 429, 5xx) → next provider, if configured.
+ * - Transient errors (429, 5xx, network) → one retry on the same provider after a short pause
+ *   (seen live: Gemini answered a single 503 "overloaded"), then the next provider, if configured.
+ * - Timeouts go straight to the next provider (the full timeout was already spent).
  * - Logs provider, model, latency and token usage (never prompts or keys).
  */
 export async function generateStructured<S extends z.ZodType>(opts: StructuredOptions<S>): Promise<StructuredResult<z.output<S>>> {
@@ -104,6 +109,7 @@ export async function generateStructured<S extends z.ZodType>(opts: StructuredOp
 
   for (const provider of providers) {
     let prompt = opts.prompt;
+    let transientRetried = false;
     for (let repair = 0; repair < 2; repair++) {
       attempts++;
       const started = performance.now();
@@ -141,7 +147,13 @@ export async function generateStructured<S extends z.ZodType>(opts: StructuredOp
           continue;
         }
         if (!err.retryable) throw err; // auth, refusal, bad request: don't hide it behind a fallback
-        break; // outage → try the next provider
+        if (!transientRetried && (err.kind === "unavailable" || err.kind === "rate_limit")) {
+          transientRetried = true;
+          await new Promise((r) => setTimeout(r, opts.retryDelayMs ?? TRANSIENT_RETRY_DELAY_MS));
+          repair--; // a transient retry doesn't use up the repair attempt
+          continue;
+        }
+        break; // outage persists → try the next provider
       }
     }
   }

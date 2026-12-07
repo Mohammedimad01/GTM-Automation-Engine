@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Mail, MapPin, Phone, Sparkles } from "lucide-react";
 import { z } from "zod";
 
+import { OwnerOnly, ReadOnlyHint } from "@/components/auth/owner-context";
 import { EnrichLeadButton } from "@/components/clay/enrich-lead-button";
 import { HubSpotSyncHistory } from "@/components/hubspot/sync-history";
 import { LeadHubSpotSync, OpenInHubSpot } from "@/components/hubspot/lead-hubspot-sync";
@@ -23,6 +24,7 @@ import { leadSourceLabels } from "@/lib/domain";
 import { HUBSPOT_CONTACT_MAPPING, HUBSPOT_FIELD_LABELS, LEAD_SYNC_STATE_LABELS, type HubSpotMappedField } from "@/lib/hubspot";
 import { getServerEnv } from "@/lib/env";
 import { listActivities } from "@/server/activities";
+import { isOwner } from "@/server/auth";
 import { previewQualificationEnrichment } from "@/server/clay/enrichment";
 import { personInputs, refreshOpenPersonEnrichment } from "@/server/clay/person";
 import { availableProviders } from "@/server/ai";
@@ -55,7 +57,8 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const workspace = await getCurrentWorkspace();
   const clayConfigured = !!getServerEnv().CLAY_API_KEY;
   // Apply any Clay person-enrichment result that arrived after its request returned.
-  if (clayConfigured) await refreshOpenPersonEnrichment(workspace.id, id).catch(() => undefined);
+  // Applying a finished Clay person run calls Clay: only for the owner.
+  if (clayConfigured && (await isOwner())) await refreshOpenPersonEnrichment(workspace.id, id).catch(() => undefined);
   const lead = await getLead(workspace.id, id);
   if (!lead) notFound();
   const [activity, companies, qualifications, activeIcp, drafts, hubspot, hubspotProperties] = await Promise.all([
@@ -101,7 +104,9 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
             </span>
           </div>
         </div>
-        <LeadActions lead={lead} name={name} companies={companies} layout="buttons" />
+        <OwnerOnly>
+          <LeadActions lead={lead} name={name} companies={companies} layout="buttons" />
+        </OwnerOnly>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -109,7 +114,9 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
           <CardHeader>
             <CardTitle>Contact</CardTitle>
             <CardAction>
-              <EnrichLeadButton leadId={lead.id} leadName={name} canIdentify={!!personInputs(lead)} configured={clayConfigured} />
+              <OwnerOnly>
+                <EnrichLeadButton leadId={lead.id} leadName={name} canIdentify={!!personInputs(lead)} configured={clayConfigured} />
+              </OwnerOnly>
             </CardAction>
           </CardHeader>
           <CardContent>
@@ -184,14 +191,16 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
                 ) : null}
               </div>
             )}
-            <QualifyButton
-              leadId={lead.id}
-              providers={providers}
-              defaultProvider={defaultProvider}
-              activeIcpName={activeIcp?.name ?? null}
-              hasResult={qualifications.length > 0}
-              enrichOffer={enrichOffer}
-            />
+            <OwnerOnly fallback={<ReadOnlyHint />}>
+              <QualifyButton
+                leadId={lead.id}
+                providers={providers}
+                defaultProvider={defaultProvider}
+                activeIcpName={activeIcp?.name ?? null}
+                hasResult={qualifications.length > 0}
+                enrichOffer={enrichOffer}
+              />
+            </OwnerOnly>
           </CardContent>
         </Card>
       </div>
@@ -216,7 +225,9 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
           <CardDescription>AI-written drafts personalized from data on record. A person must approve each one; this app never sends messages.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <OutreachGenerator leadId={lead.id} providers={providers} qualified={qualifications.length > 0} />
+          <OwnerOnly>
+            <OutreachGenerator leadId={lead.id} providers={providers} qualified={qualifications.length > 0} />
+          </OwnerOnly>
           <DraftsList drafts={drafts} />
         </CardContent>
       </Card>
@@ -240,6 +251,7 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
             )}
           </CardDescription>
           <CardAction>
+            <OwnerOnly>
             <LeadHubSpotSync
               leadId={lead.id}
               leadName={name}
@@ -249,6 +261,7 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
               preview={hubspotPreview}
               hasEmail={!!lead.email}
             />
+          </OwnerOnly>
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
