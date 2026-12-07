@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { DatabaseStatus } from "@/app/(app)/settings/database-status";
 import { IntegrationStatusList } from "@/app/(app)/settings/integration-status";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,17 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Settings" description="Integration status and workspace configuration." />
+      <Card>
+        <CardHeader>
+          <CardTitle>Database</CardTitle>
+          <CardDescription>Neon PostgreSQL. Checked with a live query each time this page loads.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-20" />}>
+            <DatabaseStatus />
+          </Suspense>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Integrations</CardTitle>

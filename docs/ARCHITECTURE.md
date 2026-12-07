@@ -38,13 +38,21 @@ src/
     layout/                  AppSidebar, SidebarNav, MobileNav, Topbar, Brand
     shared/                  PageHeader, EmptyState, StatCard, ModulePlaceholder
   config/navigation.ts       Module registry (routes, icons, phases)
+  db/
+    index.ts                 Drizzle client (Neon HTTP driver, server-only)
+    health.ts                Live connectivity check used by /api/health and Settings
+    constants.ts             Default workspace slug
+    schema/                  Tables, enums, relations (one file per domain)
   lib/
     env.ts                   Validated server env + integration status
+    redact.ts                Strips credentials from error messages
     utils.ts                 cn() class merger
   test/                      Vitest setup
+drizzle/                     Generated SQL migrations + snapshots
+scripts/                     migrate.ts (transactional), seed.ts
 ```
 
-Planned additions: `src/db/` (Drizzle schema, client, migrations) in Phase 2, `src/lib/ai/` in Phase 4, `src/lib/integrations/` in Phases 5–6.
+Planned additions: `src/lib/ai/` in Phase 4, `src/lib/integrations/` in Phases 5–6.
 
 ## Design system
 

@@ -2,7 +2,7 @@
 
 | Integration | Purpose | Env vars | Phase | Status |
 | --- | --- | --- | --- | --- |
-| Neon PostgreSQL | Primary database | `DATABASE_URL` | 2 | Not started |
+| Neon PostgreSQL | Primary database | `DATABASE_URL` | 2 | **Working**: migrations applied, live query and integration tests pass |
 | OpenAI / Gemini / Claude | Qualification and outreach | `AI_PROVIDER`, provider key | 4 | Not started |
 | n8n | Workflow automation | `N8N_WEBHOOK_BASE_URL`, `N8N_WEBHOOK_SECRET` | 5 | Not started |
 | HubSpot | CRM contact sync | `HUBSPOT_ACCESS_TOKEN` (private app) | 6 | Not started |

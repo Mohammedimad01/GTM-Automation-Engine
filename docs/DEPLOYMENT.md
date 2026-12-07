@@ -6,7 +6,9 @@
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example .env.local   # set DATABASE_URL
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
