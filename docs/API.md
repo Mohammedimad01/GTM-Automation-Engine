@@ -156,6 +156,22 @@ n8n-facing (see [WORKFLOWS.md](WORKFLOWS.md)):
 
 Token hashes are never returned by any endpoint.
 
+## Clay enrichment
+
+All of these spend Clay credits only where noted, and only after an explicit confirmation from the UI.
+
+| Endpoint | Credits | Notes |
+| --- | --- | --- |
+| `POST /api/companies/:id/enrich` `{ overwrite?: false }` | ≈0.5 | Waits up to ~60 s. → `{ enrichment, skippedReason, company }`. A company already being enriched is not enriched twice (the request waits for the running run). |
+| `GET /api/companies/:id/enrichments` | none | History, newest first (open runs are finalized first). |
+| `GET /api/enrichments/clay` | none | `configured`, `autoEnrichBeforeQualification`, live `balance` (or `balanceError`), `estimatedCreditsPerCompany`, `usage`, `bulkPreview { count, estimatedCredits, companies }`. |
+| `POST /api/enrichments/clay/bulk` `{ confirm: true, companyIds? }` | ≈0.5 each | `confirm` must be `true`. Without `companyIds`, uses the bulk preview (≤100). 202 `{ routineRunId, started, skipped, estimatedCredits }`; results are applied in the background. |
+| `GET /api/enrichments/clay/runs/:runId` | none | Progress `{ done, finished, total, succeeded, failed }`; applies results when complete (idempotent). |
+| `POST /api/leads/:id/enrich` `{ confirm: true }` | unknown (measured per run) | Optional person enrichment. Fills empty job title / LinkedIn / city / country; never stores emails or phones. |
+| `POST /api/leads/:id/qualify` `{ provider?, enrich? }` | ≈0.5 if enrichment runs | `enrich` overrides `CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`. Response adds `enrichment` (attempted, status, fields filled, missing, error/reason). |
+
+Clay errors map to: not configured 503 `clay_not_configured`, rejected key 502, rate limited 503, timeout 504, invalid input 422.
+
 ## Dashboard
 
 ### `GET /api/dashboard`

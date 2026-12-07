@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Database, ExternalLink, Globe, MapPin, Users } from "lucide-react";
 import { z } from "zod";
 
+import { EnrichCompanyButton } from "@/components/clay/enrich-company-button";
+import { EnrichmentHistory } from "@/components/clay/enrichment-history";
 import { CompanyActions } from "@/components/companies/company-actions";
 import { AddLeadButton } from "@/components/leads/add-lead-button";
 import { ActivityList } from "@/components/shared/activity-list";
@@ -14,11 +16,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CLAY_COMPANY_CREDIT_ESTIMATE, missingCompanyData } from "@/lib/clay";
 import { leadDisplayName } from "@/lib/display";
+import { getServerEnv } from "@/lib/env";
 import { formatNumber } from "@/lib/format";
 import { leadListQuerySchema } from "@/lib/validation/leads";
 import { listActivities } from "@/server/activities";
-import { getCompany, listCompanyOptions, listEnrichments } from "@/server/companies";
+import { companyIdentifier, listCompanyEnrichments, refreshOpenEnrichments } from "@/server/clay/enrichment";
+import { getCompany, listCompanyOptions } from "@/server/companies";
 import { listLeads } from "@/server/leads";
 import { getCurrentWorkspace } from "@/server/workspace";
 
@@ -55,8 +60,17 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
   if (!company) notFound();
 
   const [companyLeads, enrichments, activity, companyOptions] = await Promise.all([
-    listLeads(workspace.id, leadListQuerySchema.parse({ companyId: id, pageSize: String(LEADS_SHOWN), sort: "score_desc" })),
-    listEnrichments(workspace.id, id),
+    listLeads(
+      workspace.id,
+      leadListQuerySchema.parse({
+        companyId: id,
+        pageSize: String(LEADS_SHOWN),
+        sort: "score_desc",
+      }),
+    ),
+    refreshOpenEnrichments(workspace.id)
+      .catch(() => undefined)
+      .then(() => listCompanyEnrichments(workspace.id, id)),
     listActivities(workspace.id, { companyId: id, limit: 15 }),
     listCompanyOptions(workspace.id),
   ]);
@@ -122,27 +136,19 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
                 "Never enriched"
               )}
             </CardDescription>
+            <CardAction>
+              <EnrichCompanyButton
+                companyId={company.id}
+                companyName={company.name}
+                missing={missingCompanyData(company)}
+                hasIdentifier={!!companyIdentifier(company)}
+                configured={!!getServerEnv().CLAY_API_KEY}
+                estimate={CLAY_COMPANY_CREDIT_ESTIMATE}
+              />
+            </CardAction>
           </CardHeader>
           <CardContent>
-            {enrichments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No enrichment runs yet. Clay enrichment is connected in Phase 6; every run will be listed here.</p>
-            ) : (
-              <ol className="flex flex-col gap-3">
-                {enrichments.map((run) => (
-                  <li key={run.id} className="flex flex-col gap-1 border-b pb-3 text-sm last:border-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium capitalize">{run.provider.replace("_", " ")}</span>
-                      <Badge variant={run.status === "succeeded" ? "success" : run.status === "failed" ? "destructive" : "secondary"}>{run.status}</Badge>
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      <LocalTime date={run.createdAt} relative />
-                      {run.fieldsUpdated.length > 0 ? ` · updated ${run.fieldsUpdated.join(", ")}` : ""}
-                    </span>
-                    {run.errorMessage ? <span className="text-xs text-destructive">{run.errorMessage}</span> : null}
-                  </li>
-                ))}
-              </ol>
-            )}
+            <EnrichmentHistory runs={enrichments} />
           </CardContent>
         </Card>
       </div>
@@ -194,7 +200,9 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
                 </TableBody>
               </Table>
               {companyLeads.total > LEADS_SHOWN ? (
-                <p className="pt-3 text-xs text-muted-foreground">Showing the top {LEADS_SHOWN} of {companyLeads.total} leads.</p>
+                <p className="pt-3 text-xs text-muted-foreground">
+                  Showing the top {LEADS_SHOWN} of {companyLeads.total} leads.
+                </p>
               ) : null}
             </>
           )}

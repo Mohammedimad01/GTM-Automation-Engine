@@ -62,6 +62,13 @@ export const serverEnvSchema = z.object({
   // GTM integrations (Phase 6)
   HUBSPOT_ACCESS_TOKEN: optionalString,
   CLAY_API_KEY: optionalString,
+  /** Override only for tests/local fakes. */
+  CLAY_API_BASE_URL: optionalString.pipe(z.string().url().optional()),
+  /** Clay-managed function ids (format function:t_...). Defaults are the ids observed in this workspace. */
+  CLAY_ENRICH_COMPANY_ROUTINE_ID: optionalString.pipe(z.string().regex(/^function:t_[A-Za-z0-9]+$/, "Must look like function:t_...").optional()),
+  CLAY_ENRICH_PERSON_ROUTINE_ID: optionalString.pipe(z.string().regex(/^function:t_[A-Za-z0-9]+$/, "Must look like function:t_...").optional()),
+  /** "true" → before AI qualification, enrich the lead's company with Clay when key company data is missing. */
+  CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION: optionalString.pipe(z.enum(["true", "false"]).optional()).transform((v) => v === "true"),
   APOLLO_API_KEY: optionalString,
 
   // Encrypts integration credentials stored in the database (Phase 6)

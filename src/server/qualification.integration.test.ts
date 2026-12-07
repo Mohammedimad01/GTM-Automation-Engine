@@ -86,7 +86,7 @@ describe.skipIf(!enabled)("AI qualification (integration, mocked AI)", () => {
     const ai = scripted(aiAnswer(72));
     const outcome = await qualifyLead(A, softwareLeadId, { providers: [ai] });
 
-    expect(outcome.result).toMatchObject({ score: 72, category: "medium_fit", provider: "openai", model: "scripted-test-model", promptVersion: "qualification-v1" });
+    expect(outcome.result).toMatchObject({ score: 72, category: "medium_fit", provider: "openai", model: "scripted-test-model", promptVersion: "qualification-v2" });
     expect(outcome.result.matchedCriteria.map((c) => [c.criterion, c.basis])).toEqual([
       ["Target industry", "verified"],
       ["Seniority", "assumption"],

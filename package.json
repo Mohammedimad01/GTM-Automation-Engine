@@ -17,7 +17,8 @@
     "db:check": "drizzle-kit check",
     "test:db": "RUN_DB_TESTS=1 vitest run integration",
     "ai:smoke": "tsx --conditions=react-server scripts/ai-smoke.ts",
-    "n8n:build": "node scripts/n8n/build-workflows.mjs"
+    "n8n:build": "node scripts/n8n/build-workflows.mjs",
+    "clay:fake": "tsx scripts/fake-clay-server.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

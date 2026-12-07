@@ -84,13 +84,20 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
   - Lead qualification (structured JSON, Zod-validated, history kept, input snapshot stored)
   - Outreach drafts (email, LinkedIn, follow-up) with edit/regenerate/approve/reject; never auto-send
   - n8n: authenticated (HMAC) webhooks, two importable workflows, idempotency, execution history
-- [ ] Phase 6 (MVP scope): HubSpot contact sync. Clay/Apollo deferred until API access exists.
+- [x] **Clay enrichment** (company enrichment verified live: 0.5 credit/company)
+  - Manual + bulk company enrichment with confirmations, fill-empty-only by default, history and measured credits
+  - Optional enrichment before qualification (`CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`, per-run checkbox); failures never block qualification
+  - Optional person enrichment (not yet verified live; never stores emails/phones)
+  - Tests and demos use the fake Clay (`src/test/fake-clay.ts`, `npm run clay:fake`); never spend real credits without the user's approval
+- [ ] Phase 6 (MVP scope): HubSpot contact sync. Apollo deferred.
 - [ ] Phase 7 (MVP scope): analytics views, Vercel deployment on `main`, final docs.
 - Deferred (post-MVP): authentication and team members, `company_updated`/`company_deleted`
-  activity types (skipped by decision; no migration), Clay/Apollo enrichment, text-search indexes.
+  activity types (skipped by decision; no migration), Apollo, text-search indexes,
+  a UI toggle for auto-enrichment (needs a workspace settings column → migration).
 
 ## Cloud sessions (Claude Code on the web)
 - Use the `gtm-automation-engine` cloud environment: it allows `api.c-15.us-east-1.aws.neon.tech`
-  (the host Neon's HTTP driver calls for every branch in this project), the main endpoint host, and `ui.shadcn.com`.
+  (the host Neon's HTTP driver calls for every branch in this project), the main endpoint host, `ui.shadcn.com`,
+  and `api.clay.com` (its key is a network secret injected by the proxy: the app needs `CLAY_API_KEY` set to any placeholder).
 - Node's fetch ignores HTTPS_PROXY by default there: prefix DB commands with `NODE_USE_ENV_PROXY=1`
   (e.g. `NODE_USE_ENV_PROXY=1 npm run db:migrate`). Not needed on a local machine.

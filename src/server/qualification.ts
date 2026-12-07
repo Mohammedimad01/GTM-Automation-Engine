@@ -18,6 +18,8 @@ import {
 } from "@/lib/qualification";
 
 import { activityInsert } from "./activities";
+import type { ClayClient } from "./clay/client";
+import { enrichCompanyForQualification, latestClayFacts, type PreQualificationEnrichment } from "./clay/enrichment";
 import { generateStructured, type AiProvider, type AiUsage } from "./ai";
 import { NotFoundError, ValidationError } from "./errors";
 import { getActiveIcp, type IcpProfile } from "./icp";
@@ -50,6 +52,20 @@ type CompanyFacts = {
   city: string | null;
   country: string | null;
   description: string | null;
+  /** Extra signals from the latest Clay enrichment (third-party data, may be outdated). */
+  thirdPartyData: {
+    source: "Clay";
+    enrichedAt: string;
+    sizeRange: string | null;
+    annualRevenueRange: string | null;
+    fundingRange: string | null;
+    founded: number | null;
+    companyType: string | null;
+    businessType: string[];
+    tags: string[];
+    businessStage: string | null;
+    revenueStreams: string[];
+  } | null;
 };
 
 /** Exactly what the AI sees. Stored verbatim in qualification_results.input_snapshot. */
@@ -86,6 +102,7 @@ export const QUALIFICATION_SYSTEM_PROMPT = `You are a B2B revenue-operations ana
 
 Rules:
 - Use ONLY the JSON data provided. Never invent or look up facts about the person or company.
+- company.thirdPartyData comes from Clay, a third-party data provider (it may be outdated). You may use it as data with basis "verified" and must name "Clay" in the evidence.
 - A null or missing field is UNKNOWN. For criteria that depend on it, use result "unknown", basis "missing", and list the field in missingInformation.
 - basis "verified": the evidence is stated in the provided data. Quote or name the field in "evidence".
 - basis "assumption": a reasonable inference (e.g. seniority from a job title). Say it is an inference in "evidence".
@@ -176,12 +193,26 @@ export type QualifyOptions = {
   providers?: AiProvider[];
   source?: "manual" | "n8n" | "api";
   executionId?: string;
+  /** Enrich the company with Clay first when ICP-relevant data is missing. Defaults to CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION. */
+  enrich?: boolean;
+  /** Tests inject a fake Clay client here. */
+  clayClient?: ClayClient;
+  enrichTimeoutMs?: number;
+  enrichPollIntervalMs?: number;
 };
 
 export type QualifyOutcome = {
   result: QualificationResult;
   statusChange: { from: LeadStatus; to: LeadStatus } | null;
-  ai: { provider: AiProviderName; model: string; usage: AiUsage; latencyMs: number; attempts: number };
+  ai: {
+    provider: AiProviderName;
+    model: string;
+    usage: AiUsage;
+    latencyMs: number;
+    attempts: number;
+  };
+  /** null when enrichment was not requested (setting off). */
+  enrichment: PreQualificationEnrichment | null;
 };
 
 export async function qualifyLead(workspaceId: string, leadId: string, options: QualifyOptions = {}): Promise<QualifyOutcome> {
@@ -196,23 +227,58 @@ export async function qualifyLead(workspaceId: string, leadId: string, options: 
   const icp = await getActiveIcp(workspaceId);
   if (!icp) throw new ValidationError("No active ICP profile. Create or activate one in the ICP Builder first.", { _form: "No active ICP profile" });
 
+  const loadCompany = async () =>
+    lead.companyId
+      ? ((
+          await db
+            .select()
+            .from(companies)
+            .where(and(eq(companies.id, lead.companyId), eq(companies.workspaceId, workspaceId)))
+            .limit(1)
+        )[0] ?? null)
+      : null;
+  let companyRow = await loadCompany();
+
+  // Optional Clay enrichment first, only if ICP-relevant company data is missing (never fails qualification).
+  const enrich = options.enrich ?? getServerEnv().CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION;
+  let enrichment: PreQualificationEnrichment | null = null;
+  if (enrich && companyRow) {
+    enrichment = await enrichCompanyForQualification(workspaceId, companyRow, icp, {
+      client: options.clayClient,
+      timeoutMs: options.enrichTimeoutMs,
+      pollIntervalMs: options.enrichPollIntervalMs,
+    });
+    if (enrichment.attempted && enrichment.status === "succeeded" && enrichment.fieldsUpdated.length) companyRow = await loadCompany();
+  }
+
   let company: CompanyFacts | null = null;
-  if (lead.companyId) {
-    const [row] = await db
-      .select({
-        name: companies.name,
-        domain: companies.domain,
-        website: companies.website,
-        industry: companies.industry,
-        employeeCount: companies.employeeCount,
-        city: companies.city,
-        country: companies.country,
-        description: companies.description,
-      })
-      .from(companies)
-      .where(and(eq(companies.id, lead.companyId), eq(companies.workspaceId, workspaceId)))
-      .limit(1);
-    company = row ?? null;
+  if (companyRow) {
+    const clay = await latestClayFacts(workspaceId, companyRow.id);
+    company = {
+      name: companyRow.name,
+      domain: companyRow.domain,
+      website: companyRow.website,
+      industry: companyRow.industry,
+      employeeCount: companyRow.employeeCount,
+      city: companyRow.city,
+      country: companyRow.country,
+      description: companyRow.description,
+      thirdPartyData: clay
+        ? {
+            source: "Clay",
+            enrichedAt: clay.enrichedAt,
+            sizeRange: clay.sizeRange,
+            annualRevenueRange: clay.annualRevenueRange,
+            fundingRange: clay.fundingRange,
+            founded: clay.founded,
+            companyType: clay.companyType,
+            businessType: clay.businessType,
+            tags: clay.tags,
+            businessStage: clay.businessStage,
+            revenueStreams: clay.revenueStreams,
+          }
+        : null,
+    };
   }
 
   const input = buildInput(lead, company, icp);
@@ -235,9 +301,19 @@ export async function qualifyLead(workspaceId: string, leadId: string, options: 
   const score = exclusion ? Math.min(ai.data.score, EXCLUSION_SCORE_CAP) : ai.data.score;
   const criteria = [...ai.data.criteria];
   if (exclusion && !criteria.some((c) => norm(c.criterion).includes("exclu"))) {
-    criteria.push({ criterion: "Exclusion rule", result: "no_match", evidence: exclusion, basis: "verified" });
+    criteria.push({
+      criterion: "Exclusion rule",
+      result: "no_match",
+      evidence: exclusion,
+      basis: "verified",
+    });
   }
-  const summary = exclusion && ai.data.score > EXCLUSION_SCORE_CAP ? `${ai.data.summary} Score capped at ${EXCLUSION_SCORE_CAP} by exclusion rule: ${exclusion}.` : ai.data.summary;
+  let summary =
+    exclusion && ai.data.score > EXCLUSION_SCORE_CAP
+      ? `${ai.data.summary} Score capped at ${EXCLUSION_SCORE_CAP} by exclusion rule: ${exclusion}.`
+      : ai.data.summary;
+  const enrichmentNote = enrichmentSummary(enrichment);
+  if (enrichmentNote) summary = `${summary} ${enrichmentNote}`;
   const category = categoryForScore(score, thresholds);
   const missingInformation = mergeMissing(ai.data.missingInformation, detectMissingInformation(input));
   const status = nextStatus(lead.status, score, thresholds);
@@ -265,7 +341,7 @@ export async function qualifyLead(workspaceId: string, leadId: string, options: 
         promptVersion: QUALIFICATION_PROMPT_VERSION,
         thresholds,
         input,
-        guardrails: { aiScore: ai.data.score, exclusion },
+        guardrails: { aiScore: ai.data.score, exclusion, enrichment },
       },
     }),
     db
@@ -289,12 +365,34 @@ export async function qualifyLead(workspaceId: string, leadId: string, options: 
         statusChange,
         source: options.source ?? "manual",
         executionId: options.executionId ?? null,
+        enrichment,
       },
     }),
   ]);
 
   const [saved] = await listQualifications(workspaceId, leadId, 1);
-  return { result: saved, statusChange, ai: { provider: ai.provider, model: ai.model, usage: ai.usage, latencyMs: ai.latencyMs, attempts: ai.attempts } };
+  return {
+    result: saved,
+    statusChange,
+    ai: {
+      provider: ai.provider,
+      model: ai.model,
+      usage: ai.usage,
+      latencyMs: ai.latencyMs,
+      attempts: ai.attempts,
+    },
+    enrichment,
+  };
+}
+
+/** One sentence appended to the reasoning when Clay enrichment did not fill the gaps, so missing data is never silent. */
+export function enrichmentSummary(e: PreQualificationEnrichment | null): string | null {
+  if (!e || !e.missing.length) return null;
+  if (!e.attempted) return `Clay enrichment skipped (${e.reason}); qualified with the available data, missing: ${e.missing.join(", ")}.`;
+  if (e.status === "failed")
+    return `Clay enrichment failed (${e.error ?? "unknown error"}); qualified with the available data, missing: ${e.missing.join(", ")}.`;
+  if (e.status === "in_progress") return `Clay enrichment was still running; qualified with the available data, missing: ${e.missing.join(", ")}.`;
+  return null;
 }
 
 /** Qualification history for a lead, newest first (workspace-scoped through the lead). */
@@ -313,11 +411,23 @@ export type RecentQualification = QualificationResult & { leadName: string };
 
 export async function listRecentQualifications(workspaceId: string, limit = 50): Promise<RecentQualification[]> {
   const rows = await getDb()
-    .select({ result: qualificationResults, firstName: leads.firstName, lastName: leads.lastName, email: leads.email })
+    .select({
+      result: qualificationResults,
+      firstName: leads.firstName,
+      lastName: leads.lastName,
+      email: leads.email,
+    })
     .from(qualificationResults)
     .innerJoin(leads, eq(leads.id, qualificationResults.leadId))
     .where(eq(leads.workspaceId, workspaceId))
     .orderBy(desc(qualificationResults.createdAt))
     .limit(limit);
-  return rows.map((r) => ({ ...(r.result as unknown as QualificationResult), leadName: leadDisplayName({ firstName: r.firstName, lastName: r.lastName, email: r.email }) }));
+  return rows.map((r) => ({
+    ...(r.result as unknown as QualificationResult),
+    leadName: leadDisplayName({
+      firstName: r.firstName,
+      lastName: r.lastName,
+      email: r.email,
+    }),
+  }));
 }

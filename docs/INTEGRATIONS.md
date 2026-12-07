@@ -8,7 +8,8 @@
 | Mock AI provider | Deterministic offline provider for tests and keyless demos | `AI_PROVIDER=mock` | Working; **refused in production**; results are labelled "Mock AI · deterministic test output" |
 | n8n | Workflow automation | `N8N_WEBHOOK_BASE_URL`, `N8N_WEBHOOK_SECRET`, `APP_BASE_URL`, `N8N_AUTO_QUALIFY` | **Verified** end to end against a real n8n 2.35.7 instance (see [WORKFLOWS.md](WORKFLOWS.md)) |
 | HubSpot | CRM contact sync | `HUBSPOT_ACCESS_TOKEN` | Phase 6 |
-| Clay / Apollo | Enrichment / sourcing | `CLAY_API_KEY`, `APOLLO_API_KEY` | Deferred until API access exists |
+| Clay | Company enrichment (+ optional person enrichment) | `CLAY_API_KEY`, `CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`, optional `CLAY_ENRICH_COMPANY_ROUTINE_ID`, `CLAY_ENRICH_PERSON_ROUTINE_ID` | **Company enrichment verified live** (2 real companies, 2026-12-07). Person enrichment implemented, **not yet verified live** |
+| Apollo | Sourcing | `APOLLO_API_KEY` | Deferred |
 
 ## AI providers
 
@@ -32,6 +33,59 @@ npm run ai:smoke -- gemini  # one provider
 ```
 
 The script prints the validated score, criteria, missing information, latency and token usage. It also warns if the model treated missing data as a match.
+
+## Clay
+
+Clay's Public API (`https://api.clay.com/public/v0`, header `clay-api-key`) runs Clay-managed **functions** asynchronously:
+`POST /routines/{functionId}/run` with 1–100 items → 202 `{ routine_run_id }`, then `GET /routines/run/{id}/results` (202 while running, 200 when complete). The key lives only on the server (`src/server/clay/client.ts`); the browser never sees it.
+
+| Function | Id (default) | Input | Live status |
+| --- | --- | --- | --- |
+| Enrich Company | `function:t_0tpnwb4js9WwmuSc6Zm` | `Company Identifier` (LinkedIn company URL, domain or website) | Verified |
+| Enrich Person | `function:t_0tpnwb4zcjNzoUE5Qnj` | `Professional Profile URL` and/or `Email` | Not verified (no live run yet) |
+
+### Live test (2026-12-07)
+
+Authentication (`GET /me`) succeeded. Two public companies were enriched (1 run each) with the user's approval (budget: 2 credits).
+**Measured cost: 0.5 credits + 1 action execution per company** (balance 1500 → 1499). Reading the balance (`GET /credits/balance`) is free. Routine discovery (`GET /routines`) returns 403 for this workspace, so function ids come from the Clay connector and can be overridden with env vars.
+
+Fields returned by Enrich Company (result wrapped as `{ "Enrich Company": { … } }`):
+
+| Clay field | Example | Used for |
+| --- | --- | --- |
+| `domain`, `website` | `example.com`, `https://example.com` | company domain / website (validated) |
+| `url` | LinkedIn company URL | company LinkedIn URL |
+| `industry` | `Software Development` | company industry |
+| `employee_count` | `7400` (number) | company employee count |
+| `structured_locations[]` (`city`, `country_iso`, `is_headquarters`), `locality`, `country` (ISO-2) | `South San Francisco`, `US` | company city / country (ISO → name) |
+| `description` | text | company description |
+| `size`, `annual_revenue`, `total_funding_amount_range_usd`, `founded`, `type` | `5,001-10,000 employees`, `1B-10B`, `Privately Held` | stored as **facts**, shown to the AI as third-party data |
+| `derived_datapoints` (sometimes): `business_type[]`, `pattern_tags`, `business_stage`, `revenue_streams[]` | `B2B, SaaS` | facts |
+| also: `name`, `slug`, `org_id`, `company_id`, `clay_company_id`, `logo_url`, `locations[]`, `specialties[]`, `follower_count`, `last_refresh`, `structured_locations_count` | | kept in the raw payload only |
+
+### How enrichment works in the app
+
+- **Manual:** company profile → *Enrich with Clay* → confirmation (≈0.5 credit, missing fields, *overwrite* off by default).
+- **Bulk:** Companies → *Enrich with Clay* → preview (count, estimated credits, current balance) → explicit confirmation → **one** Clay run for up to 100 companies. It picks companies missing industry/size/location/description that have an identifier and were not enriched in the last 30 days.
+- **Before qualification:** when `CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION=true` (default `false`), or when the Qualify checkbox is ticked, the lead's company is enriched first, but **only** if data the active ICP uses is missing and Clay hasn't already enriched it in the last 30 days. If Clay fails or is slow (45 s), qualification still runs on the available data; the reasoning says so and lists what is missing, and the outcome is stored in `input_snapshot.guardrails.enrichment`. The n8n qualify step follows the env setting.
+- **Person (optional):** lead page → *Enrich person*. Fills only empty job title, LinkedIn URL, city, country. Emails and phone numbers returned by Clay are **never stored**. The cost is unknown until the first live run; the app records the measured credits.
+
+Safety rules:
+
+- **No silent credit use:** every run comes from a confirmation, an explicit checkbox, or the auto-enrich setting you turned on. Each run records the balance before and after (free endpoint) and the measured cost.
+- **No duplicates:** a company (or lead) is claimed in one transaction (advisory lock + "nothing already in flight") before Clay is called. Concurrent requests share the run; claims expire after 15 minutes.
+- **Manual data wins:** only empty fields are filled unless *overwrite* is chosen. A domain that belongs to another company is skipped with a warning.
+- **History:** every run is a row in `company_enrichments` (status, fields filled, kept values, credits, raw result, mapped facts) plus an activity entry. Person runs are activity entries (`lead_updated`, `metadata.clay`). No schema change was needed.
+- **Retries and rate limits:** Clay allows 300 requests/min per workspace. The client paces requests, honours `Retry-After` on 429, and retries reads on 5xx/network errors. Starting a run is **never retried** on 5xx or network errors (it could double-spend); only on 429, which means nothing ran.
+
+### Local demo without credits
+
+```bash
+npm run clay:fake    # fake Clay API on :4010 (structure of real responses, sample values)
+CLAY_API_KEY=fake CLAY_API_BASE_URL=http://localhost:4010/public/v0 AI_PROVIDER=mock npm run dev
+```
+
+A company whose domain starts with `fail-` fails on purpose. Tests always use the fake; `src/test/setup.ts` removes any real Clay key.
 
 ## Qualification thresholds
 

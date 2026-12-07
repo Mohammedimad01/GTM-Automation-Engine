@@ -99,9 +99,11 @@ src/
                              outreach, errors, http helpers
     ai/                      Provider abstraction (OpenAI, Gemini, mock) + structured output
     automation/              n8n runs, auth, idempotency, workflow definitions
+    clay/                    Clay client (pacing, retries), company/person enrichment, history, credits
   components/
     ui/                      shadcn/ui primitives (+ dialog, alert-dialog, dropdown, select, toaster)
     leads/, companies/, import/, dashboard/   Feature components
+    clay/                    Enrich buttons + confirmations, bulk dialog, enrichment history
     layout/                  AppSidebar, SidebarNav, MobileNav, Topbar, Brand
     shared/                  PageHeader, EmptyState, ErrorState, StatCard, ListToolbar,
                              Pagination, ConfirmDialog, FormField, badges, ActivityList…
@@ -117,6 +119,7 @@ src/
     import/                  CSV field mapping + row validation (shared)
     csv.ts                   Dependency-free CSV parser
     normalize.ts             Email/domain/URL normalization
+    clay.ts                  Clay field mapping, fill-empty plan, missing-data rules (shared)
     api-client.ts            Browser fetch helper
     env.ts                   Validated server env + integration status
     redact.ts                Strips credentials from error messages

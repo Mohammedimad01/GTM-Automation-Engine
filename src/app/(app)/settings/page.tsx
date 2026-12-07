@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { ClayStatus } from "@/app/(app)/settings/clay-status";
 import { DatabaseStatus } from "@/app/(app)/settings/database-status";
 import { IntegrationStatusList } from "@/app/(app)/settings/integration-status";
 import { PageHeader } from "@/components/shared/page-header";
@@ -25,11 +26,23 @@ export default function SettingsPage() {
       </Card>
       <Card>
         <CardHeader>
+          <CardTitle>Clay enrichment</CardTitle>
+          <CardDescription>
+            Live credit balance and every enrichment run. Credits are only spent when you confirm a run (or when auto-enrich is on and data is missing).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-40" />}>
+            <ClayStatus />
+          </Suspense>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>Integrations</CardTitle>
           <CardDescription>
-            Credentials are read from server environment variables (<code className="font-mono text-xs">.env.local</code>{" "}
-            locally, Vercel project settings in production). &ldquo;Credentials set&rdquo; means the variables exist; it does not
-            mean the connection has been tested.
+            Credentials are read from server environment variables (<code className="font-mono text-xs">.env.local</code> locally, Vercel project settings in
+            production). &ldquo;Credentials set&rdquo; means the variables exist; it does not mean the connection has been tested.
           </CardDescription>
         </CardHeader>
         <CardContent>

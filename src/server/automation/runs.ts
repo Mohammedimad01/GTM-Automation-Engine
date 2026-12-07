@@ -273,6 +273,7 @@ export async function runQualifyStep(run: Run) {
       statusChange: outcome.statusChange,
       provider: outcome.ai.provider,
       model: outcome.ai.model,
+      enrichment: outcome.enrichment,
     };
   });
 }

@@ -7,7 +7,8 @@ import type { FitCategory } from "@/lib/domain";
  * Scores reflect ICP FIT based on available data, not buying intent.
  */
 
-export const QUALIFICATION_PROMPT_VERSION = "qualification-v1";
+/** v2: company.thirdPartyData (Clay) added to the input. */
+export const QUALIFICATION_PROMPT_VERSION = "qualification-v2";
 
 export type Thresholds = { high: number; potential: number; low: number };
 /** Default category thresholds; override with QUALIFICATION_THRESHOLDS="80,60,40". */

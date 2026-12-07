@@ -26,7 +26,8 @@ AI-powered B2B prospecting and revenue operations platform. Define an Ideal Cust
 | Database | Neon PostgreSQL + Drizzle ORM |
 | AI | OpenAI / Gemini / Claude behind one provider interface *(Phase 4)* |
 | Automation | n8n via signed webhooks *(Phase 5)* |
-| Integrations | Clay, Apollo.io, HubSpot *(Phase 6)* |
+| Enrichment | Clay Public API (company enrichment verified live; optional person enrichment) |
+| Integrations | HubSpot *(Phase 6)* |
 | Deploy | Vercel *(Phase 7)* |
 
 ## Getting started
@@ -53,6 +54,7 @@ AI_PROVIDER=mock npm run dev
 | `npm run lint` | ESLint |
 | `npm run test:db` | Database integration tests |
 | `npm run db:generate` / `db:migrate` / `db:seed` / `db:studio` | Drizzle workflow (see [Database](docs/DATABASE.md)) |
+| `npm run clay:fake` | Local fake Clay API for demos without spending credits (see [Integrations](docs/INTEGRATIONS.md#clay)) |
 
 ## Roadmap
 
@@ -61,7 +63,7 @@ AI_PROVIDER=mock npm run dev
 3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import ✅
 4. **AI intelligence**: provider abstraction, ICP builder, qualification and scoring, outreach drafts ✅
 5. **Automation**: n8n workflows with execution logging ✅
-6. **Integrations**: Clay enrichment, HubSpot sync
+6. **Integrations**: Clay enrichment ✅ (manual, bulk, before qualification), HubSpot sync
 7. **Analytics and deployment**: reporting, end-to-end testing, Vercel
 
 ## Documentation

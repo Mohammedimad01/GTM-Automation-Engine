@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Building2, Mail, MapPin, Phone, Sparkles } from "lucide-react";
 import { z } from "zod";
 
+import { EnrichLeadButton } from "@/components/clay/enrich-lead-button";
 import { LeadActions } from "@/components/leads/lead-actions";
 import { ActivityList } from "@/components/shared/activity-list";
 import { FitBadge, LeadStatusBadge, ScoreBadge } from "@/components/shared/badges";
@@ -12,12 +13,15 @@ import { DraftsList } from "@/components/outreach/drafts-list";
 import { OutreachGenerator } from "@/components/outreach/outreach-generator";
 import { QualificationPanel } from "@/components/qualification/qualification-panel";
 import { QualifyButton } from "@/components/qualification/qualify-button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { leadDisplayName } from "@/lib/display";
+import { CLAY_COMPANY_CREDIT_ESTIMATE } from "@/lib/clay";
 import { leadSourceLabels } from "@/lib/domain";
 import { getServerEnv } from "@/lib/env";
 import { listActivities } from "@/server/activities";
+import { previewQualificationEnrichment } from "@/server/clay/enrichment";
+import { personInputs, refreshOpenPersonEnrichment } from "@/server/clay/person";
 import { availableProviders } from "@/server/ai";
 import { listCompanyOptions } from "@/server/companies";
 import { getActiveIcp } from "@/server/icp";
@@ -45,6 +49,9 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const workspace = await getCurrentWorkspace();
+  const clayConfigured = !!getServerEnv().CLAY_API_KEY;
+  // Apply any Clay person-enrichment result that arrived after its request returned.
+  if (clayConfigured) await refreshOpenPersonEnrichment(workspace.id, id).catch(() => undefined);
   const lead = await getLead(workspace.id, id);
   if (!lead) notFound();
   const [activity, companies, qualifications, activeIcp, drafts] = await Promise.all([
@@ -55,7 +62,17 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
     listDrafts(workspace.id, { leadId: id }),
   ]);
   const providers = availableProviders();
-  const defaultProvider = getServerEnv().AI_PROVIDER;
+  const env = getServerEnv();
+  const defaultProvider = env.AI_PROVIDER;
+  const enrichGate = lead.companyId && activeIcp ? await previewQualificationEnrichment(workspace.id, lead.companyId, activeIcp) : null;
+  const enrichOffer = enrichGate
+    ? {
+        missing: enrichGate.missing,
+        skipReason: enrichGate.skipReason,
+        defaultOn: env.CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION,
+        estimate: CLAY_COMPANY_CREDIT_ESTIMATE,
+      }
+    : null;
   const name = leadDisplayName(lead);
   const location = [lead.city, lead.country].filter(Boolean).join(", ");
 
@@ -64,9 +81,7 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {[lead.jobTitle, lead.company?.name].filter(Boolean).join(" at ") || "No title or company"}
-          </p>
+          <p className="text-sm text-muted-foreground">{[lead.jobTitle, lead.company?.name].filter(Boolean).join(" at ") || "No title or company"}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <LeadStatusBadge status={lead.status} />
             <span className="text-xs text-muted-foreground">
@@ -81,20 +96,45 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Contact</CardTitle>
+            <CardAction>
+              <EnrichLeadButton leadId={lead.id} leadName={name} canIdentify={!!personInputs(lead)} configured={clayConfigured} />
+            </CardAction>
           </CardHeader>
           <CardContent>
             <dl className="grid gap-4 sm:grid-cols-2">
-              <Detail icon={Mail} label="Email" value={lead.email ? <a className="hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a> : null} />
+              <Detail
+                icon={Mail}
+                label="Email"
+                value={
+                  lead.email ? (
+                    <a className="hover:underline" href={`mailto:${lead.email}`}>
+                      {lead.email}
+                    </a>
+                  ) : null
+                }
+              />
               <Detail icon={Phone} label="Phone" value={lead.phone} />
               <Detail
                 icon={Building2}
                 label="Company"
-                value={lead.company ? <Link className="hover:underline" href={`/companies/${lead.company.id}`}>{lead.company.name}</Link> : null}
+                value={
+                  lead.company ? (
+                    <Link className="hover:underline" href={`/companies/${lead.company.id}`}>
+                      {lead.company.name}
+                    </Link>
+                  ) : null
+                }
               />
               <Detail icon={MapPin} label="Location" value={location || null} />
               <Detail
                 label="LinkedIn"
-                value={lead.linkedinUrl ? <a className="break-all hover:underline" href={lead.linkedinUrl} target="_blank" rel="noopener noreferrer">{lead.linkedinUrl}</a> : null}
+                value={
+                  lead.linkedinUrl ? (
+                    <a className="break-all hover:underline" href={lead.linkedinUrl} target="_blank" rel="noopener noreferrer">
+                      {lead.linkedinUrl}
+                    </a>
+                  ) : null
+                }
               />
               <Detail label="Seniority" value={lead.seniority} />
             </dl>
@@ -138,6 +178,7 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
               defaultProvider={defaultProvider}
               activeIcpName={activeIcp?.name ?? null}
               hasResult={qualifications.length > 0}
+              enrichOffer={enrichOffer}
             />
           </CardContent>
         </Card>

@@ -8,7 +8,26 @@ import { fieldErrors } from "@/lib/validation/common";
 import { redactSecrets } from "@/lib/redact";
 
 import { AiProviderError } from "./ai/types";
+import { ClayError } from "./clay/client";
 import { AppError, fromDatabaseError, ValidationError } from "./errors";
+
+/** Clay failures → clear HTTP errors (never includes the API key). */
+function fromClayError(error: ClayError): AppError {
+  switch (error.kind) {
+    case "not_configured":
+      return new AppError(503, "clay_not_configured", error.message);
+    case "auth":
+      return new AppError(502, "clay_auth", "Clay rejected the API key. Check that it is a Public API key for this workspace.");
+    case "rate_limit":
+      return new AppError(503, "clay_rate_limited", "Clay is rate-limiting requests. Try again in a minute.");
+    case "timeout":
+      return new AppError(504, "clay_timeout", "Clay did not respond in time. Try again.");
+    case "validation":
+      return new AppError(422, "clay_validation", error.message);
+    default:
+      return new AppError(503, "clay_unavailable", error.message);
+  }
+}
 
 /** AI failures → clear HTTP errors (the provider name is shown, never keys or prompts). */
 function fromAiError(error: AiProviderError): AppError {
@@ -47,7 +66,14 @@ export function errorResponse(error: unknown): NextResponse {
     );
   }
 
-  const appError = error instanceof AppError ? error : error instanceof AiProviderError ? fromAiError(error) : fromDatabaseError(error);
+  const appError =
+    error instanceof AppError
+      ? error
+      : error instanceof AiProviderError
+        ? fromAiError(error)
+        : error instanceof ClayError
+          ? fromClayError(error)
+          : fromDatabaseError(error);
   if (appError) {
     return NextResponse.json(
       { error: { code: appError.code, message: appError.message, fields: appError.fields } },
