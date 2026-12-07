@@ -72,6 +72,37 @@ Authentication uses a **private app access token** (no OAuth: one workspace, one
 
 Failed attempts show on the lead page and in **CRM Integration** with a **Retry sync** button.
 
+### Live verification (2026-12-07)
+
+Run through the app's own API against the real HubSpot account (API 2026-09), dev database, with the owner's approval. Every step below was confirmed from both sides: the app's sync log and HubSpot's CRM search.
+
+| # | Step | Result |
+| --- | --- | --- |
+| 1 | `POST /api/integrations/hubspot/connect` | `connected: true`: token accepted, account details read (UI domain `app-na2.hubspot.com`), contacts read access OK |
+| 2 | Pre-check in HubSpot (CRM search, email `gtm-engine-test@example.com`) | 0 contacts (so the next sync must create) |
+| 3 | Create test lead "GTM Engine Test" in the app | Lead created |
+| 4 | `POST /api/leads/:id/hubspot/sync` **without** `confirm` | **400**: refused (no approval, nothing sent) |
+| 5 | Sync with `{ confirm: true }` | `operation: "create"`, contact **614869338811**, `matchedExisting: false`; properties sent: `email`, `firstname`, `lastname`, `jobtitle` |
+| 6 | Edit the lead (job title, city) | Lead page state: **out of date** (`out_of_date`) |
+| 7 | Sync again with `{ confirm: true }` | `operation: "update"`, **same** contact 614869338811; properties sent: `email`, `firstname`, `lastname`, `jobtitle`, `city` |
+| 8 | Check in HubSpot (CRM search by email) | **total: 1** contact (id 614869338811), job title and city updated, `createdate` 15:51:24Z, `lastmodifieddate` 15:51:33Z: no duplicate |
+
+Recorded in the app (dev database):
+
+| Table | Evidence |
+| --- | --- |
+| `integration_sync_logs` | `pull/lookup succeeded` 15:51:21Z · `push/create succeeded` 614869338811 15:51:24Z · `push/update succeeded` 614869338811 15:51:33Z; each push carries `approval { approvedVia: "confirmation_dialog", approvedAt }` and `apiVersion: "2026-09"` |
+| `lead_external_links` | one link: lead "GTM Engine Test" → 614869338811 |
+| `activities` | two `crm_synced` entries: "created HubSpot contact 614869338811", then "updated HubSpot contact 614869338811" |
+| `integrations` | HubSpot row `connected`, `encrypted_credentials` null (the token is never stored in the database) |
+
+Cleanup afterwards:
+
+- The test contact 614869338811 was deleted from HubSpot (identity confirmed first; `DELETE` → 204; a lookup by ID then returns *not found*).
+- The real token was only ever a network secret of the development cloud environment, injected by its proxy. It was never in the repository, `.env.local`, the database or any API response. It is removed in that environment's settings.
+- The dev lead "GTM Engine Test" and its sync history were kept as demo data. Its HubSpot link now points to the deleted contact, so the next approved sync re-matches by email and creates a new contact (the "contact deleted in HubSpot" recovery path).
+- Production was not involved: the production database has no integration, link or sync rows, and no deployment exists yet.
+
 ### Local demo without a real CRM
 
 ```bash
