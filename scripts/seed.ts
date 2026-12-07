@@ -13,11 +13,14 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { DEFAULT_WORKSPACE_SLUG } from "../src/db/constants";
 import { users, workspaces } from "../src/db/schema";
 
+import { confirmTargetBranch } from "./target-branch";
+
 loadEnvConfig(process.cwd());
 
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set (.env.local).");
+  await confirmTargetBranch(url, "db:seed");
   const db = drizzle({ client: neon(url) });
 
   const email = process.env.SEED_OWNER_EMAIL ?? "owner@example.com";

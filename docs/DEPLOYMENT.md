@@ -16,8 +16,8 @@ npm run dev
 
 1. Import the GitHub repository into Vercel (framework preset: Next.js).
 2. Add the variables from `.env.example` under Project → Settings → Environment Variables.
-3. Use Neon's pooled connection string for `DATABASE_URL`.
-4. Run Drizzle migrations against production before the first deploy.
+3. Use the pooled connection string of the Neon **main** branch for `DATABASE_URL` (local development uses the `dev` branch).
+4. Run migrations against production before the first deploy: `npm run db:migrate -- --production` with the production `DATABASE_URL`.
 
 ## Pre-deploy checklist
 

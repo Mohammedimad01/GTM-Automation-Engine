@@ -13,11 +13,14 @@ import { loadEnvConfig } from "@next/env";
 import { neon } from "@neondatabase/serverless";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 
+import { confirmTargetBranch } from "./target-branch";
+
 loadEnvConfig(process.cwd());
 
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set (.env.local).");
+  await confirmTargetBranch(url, "db:migrate");
   const sql = neon(url);
 
   await sql`CREATE SCHEMA IF NOT EXISTS drizzle`;

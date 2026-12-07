@@ -18,7 +18,7 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `npm run dev`: dev server on :3000
 - `npm run build`: production build (must pass before any commit)
 - `npm test`: unit tests · `npm run typecheck` · `npm run lint`
-- `npm run test:db`: all `*.integration.test.ts` against the real DB (throwaway workspaces, auto-cleaned)
+- `npm run test:db`: all `*.integration.test.ts` against the Neon **dev** branch (`TEST_DATABASE_URL`; aborts on production)
 - `npm run db:generate` → review SQL → `npm run db:migrate` · `npm run db:seed` · `npm run db:studio`
 
 ## Layout
@@ -55,17 +55,35 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 16. Route handlers use `handle()` from `src/server/http.ts` (it rethrows Next.js internal errors via `unstable_rethrow`).
 17. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
 
-## Phase status
+## Databases (Neon branches)
+| Branch | Id | Used by |
+| --- | --- | --- |
+| `main` (production) | `br-mute-cake-bbtmqz7r` | Deployment only. Its URL is NOT in `.env.local`. |
+| `dev` | `br-ancient-wildflower-bb9smpks` | Local dev (`DATABASE_URL`) and integration tests (`TEST_DATABASE_URL`) |
+
+- `npm run db:migrate` / `db:seed` print the target branch and refuse production unless run with `--production`.
+- Integration tests use only `TEST_DATABASE_URL` and abort if `neon.branch_id` = `NEON_PRODUCTION_BRANCH_ID`.
+- New migrations: apply and test on `dev` first; apply to `main` at deployment.
+
+## Accelerated MVP roadmap
+Goal: a working, demo-able GTM engine end to end. Working functionality over visual polish.
+
 - [x] Phase 1: Foundation
 - [x] Phase 2: Database (Neon + Drizzle)
 - [x] Phase 3: Core app (dashboard, leads, companies, CRUD, CSV import)
-- [ ] Phase 4: AI (provider abstraction, ICP, qualification, outreach)
-- [ ] Phase 5: Automation (n8n)
-- [ ] Phase 6: Integrations (Clay, HubSpot)
-- [ ] Phase 7: Analytics and deployment
+- [ ] **Phase 4+5 (combined): AI intelligence + automation**
+  - ICP Builder (create/edit/activate; one active profile)
+  - AI provider abstraction: OpenAI + Gemini, server-only, timeouts, token logging
+  - Lead qualification (structured JSON, Zod-validated, history kept, input snapshot stored)
+  - Outreach drafts (email, LinkedIn, follow-up) with edit/regenerate/approve/reject; never auto-send
+  - n8n: authenticated (HMAC) webhooks, two importable workflows, idempotency, execution history
+- [ ] Phase 6 (MVP scope): HubSpot contact sync. Clay/Apollo deferred until API access exists.
+- [ ] Phase 7 (MVP scope): analytics views, Vercel deployment on `main`, final docs.
+- Deferred (post-MVP): authentication and team members, `company_updated`/`company_deleted`
+  activity types (skipped by decision; no migration), Clay/Apollo enrichment, text-search indexes.
 
 ## Cloud sessions (Claude Code on the web)
-- Use the `gtm-automation-engine` cloud environment: it allows the Neon hosts
-  (`ep-super-sea-bbkniasz-pooler…` and `api.c-15.us-east-1.aws.neon.tech`, which the HTTP driver calls) and `ui.shadcn.com`.
+- Use the `gtm-automation-engine` cloud environment: it allows `api.c-15.us-east-1.aws.neon.tech`
+  (the host Neon's HTTP driver calls for every branch in this project), the main endpoint host, and `ui.shadcn.com`.
 - Node's fetch ignores HTTPS_PROXY by default there: prefix DB commands with `NODE_USE_ENV_PROXY=1`
   (e.g. `NODE_USE_ENV_PROXY=1 npm run db:migrate`). Not needed on a local machine.

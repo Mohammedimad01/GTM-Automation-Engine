@@ -61,6 +61,19 @@ Chosen for the queries the app will run: leads by workspace + status / score / s
 - **App (`src/db/index.ts`):** Neon's **HTTP driver**. Each query is one HTTPS request, so there's no connection pool to exhaust on serverless (Vercel). Use the **pooled** connection string.
 - **Migrations (`scripts/migrate.ts`):** all pending migrations run in **one Neon HTTP transaction**: all apply or none do. Bookkeeping uses Drizzle's standard `drizzle.__drizzle_migrations` table, so `drizzle-kit` stays compatible.
 
+## Environments (Neon branches)
+
+A Neon **branch** is an instant copy-on-write copy of the database: same schema and data at the moment it was created, then independent.
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | Production. Only the deployment uses it. |
+| `dev` | Local development and automated tests. Safe to fill with test data or reset from `main`. |
+
+Safety rails: integration tests read only `TEST_DATABASE_URL` and abort if Postgres reports the production branch (`current_setting('neon.branch_id')`); `db:migrate` and `db:seed` refuse production without `--production`.
+
+Workflow for a schema change: generate the migration → `npm run db:migrate` on `dev` → `npm run test:db` → commit → at deployment, `npm run db:migrate -- --production` with the production `DATABASE_URL`.
+
 ## Commands
 
 | Command | What it does |
@@ -92,6 +105,6 @@ No schema changes or migrations were needed for Phase 3.
 
 | | |
 | --- | --- |
-| Neon project | `gtm-automation-engine` (AWS us-east-1, Postgres 17) |
+| Neon project | `gtm-automation-engine` (AWS us-east-1, Postgres 17), branches `main` (production) and `dev` |
 | Migrations applied | `0000_initial_schema`, `0001_updated_at_triggers` |
 | Seeded | 1 owner user, `default` workspace. No leads, companies or metrics (test data from Phase 3 verification was removed). |

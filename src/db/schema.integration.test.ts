@@ -7,8 +7,6 @@
  * Everything is created inside a throwaway workspace that is deleted at the
  * end; ON DELETE CASCADE removes all child rows with it.
  */
-import { existsSync } from "node:fs";
-
 import { neon } from "@neondatabase/serverless";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -16,8 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import * as schema from "@/db/schema";
 
-// Next's loadEnvConfig skips .env.local when NODE_ENV=test, so load it explicitly.
-if (!process.env.DATABASE_URL && existsSync(".env.local")) process.loadEnvFile(".env.local");
+// DATABASE_URL is set to TEST_DATABASE_URL (dev branch) by src/test/setup.ts.
 const enabled = !!process.env.DATABASE_URL && process.env.RUN_DB_TESTS === "1";
 const { users, workspaces, companies, leads, outreachDrafts, qualificationResults, icpProfiles, activities } =
   schema;
