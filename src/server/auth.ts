@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { authMode, isOwnerRequest, OWNER_COOKIE } from "@/lib/auth/session";
@@ -12,6 +13,9 @@ export async function isOwner(): Promise<boolean> {
   const env = getServerEnv();
   if (authMode(env) === "open_dev") return true;
   const store = await cookies();
+  // Verifying the session reads the clock (expiry). io() keeps that out of prerendering
+  // (static shells, partial prefetches) and resolves immediately on a real request.
+  await io();
   return isOwnerRequest(env, store.get(OWNER_COOKIE)?.value);
 }
 

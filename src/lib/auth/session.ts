@@ -19,10 +19,11 @@ export function createSessionToken(secret: string, now = Date.now()): { value: s
   return { value: `v1.${expiresAt}.${sign(secret, expiresAt)}`, expiresAt };
 }
 
-export function verifySessionToken(secret: string | undefined, token: string | undefined, now = Date.now()): boolean {
+export function verifySessionToken(secret: string | undefined, token: string | undefined, nowMs?: number): boolean {
   if (!secret || !token) return false;
   const match = /^v1\.(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!match) return false;
+  const now = nowMs ?? Date.now(); // read the clock only when there is a well-formed token to check
   const expiresAt = Number(match[1]);
   if (!(expiresAt > now) || expiresAt > now + SESSION_TTL_MS + 60_000) return false;
   const expected = Buffer.from(sign(secret, expiresAt));
