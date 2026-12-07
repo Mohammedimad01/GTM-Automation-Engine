@@ -5,6 +5,8 @@ import { ArrowLeft, Building2, Mail, MapPin, Phone, Sparkles } from "lucide-reac
 import { z } from "zod";
 
 import { EnrichLeadButton } from "@/components/clay/enrich-lead-button";
+import { HubSpotSyncHistory } from "@/components/hubspot/sync-history";
+import { LeadHubSpotSync, OpenInHubSpot } from "@/components/hubspot/lead-hubspot-sync";
 import { LeadActions } from "@/components/leads/lead-actions";
 import { ActivityList } from "@/components/shared/activity-list";
 import { FitBadge, LeadStatusBadge, ScoreBadge } from "@/components/shared/badges";
@@ -18,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { leadDisplayName } from "@/lib/display";
 import { CLAY_COMPANY_CREDIT_ESTIMATE } from "@/lib/clay";
 import { leadSourceLabels } from "@/lib/domain";
+import { HUBSPOT_CONTACT_MAPPING, HUBSPOT_FIELD_LABELS, LEAD_SYNC_STATE_LABELS, type HubSpotMappedField } from "@/lib/hubspot";
 import { getServerEnv } from "@/lib/env";
 import { listActivities } from "@/server/activities";
 import { previewQualificationEnrichment } from "@/server/clay/enrichment";
@@ -26,6 +29,7 @@ import { availableProviders } from "@/server/ai";
 import { listCompanyOptions } from "@/server/companies";
 import { getActiveIcp } from "@/server/icp";
 import { getLead } from "@/server/leads";
+import { getLeadHubSpotSync, hubspotSyncPreview } from "@/server/hubspot/sync";
 import { listDrafts } from "@/server/outreach";
 import { listQualifications } from "@/server/qualification";
 import { getCurrentWorkspace } from "@/server/workspace";
@@ -54,13 +58,21 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   if (clayConfigured) await refreshOpenPersonEnrichment(workspace.id, id).catch(() => undefined);
   const lead = await getLead(workspace.id, id);
   if (!lead) notFound();
-  const [activity, companies, qualifications, activeIcp, drafts] = await Promise.all([
+  const [activity, companies, qualifications, activeIcp, drafts, hubspot, hubspotProperties] = await Promise.all([
     listActivities(workspace.id, { leadId: id, limit: 20 }),
     listCompanyOptions(workspace.id),
     listQualifications(workspace.id, id),
     getActiveIcp(workspace.id),
     listDrafts(workspace.id, { leadId: id }),
+    getLeadHubSpotSync(workspace.id, id),
+    hubspotSyncPreview(workspace.id, id),
   ]);
+  const propertyToField = Object.fromEntries(Object.entries(HUBSPOT_CONTACT_MAPPING).map(([f, p]) => [p, f as HubSpotMappedField]));
+  const hubspotPreview = Object.entries(hubspotProperties).map(([property, value]) => ({
+    property,
+    value,
+    label: HUBSPOT_FIELD_LABELS[propertyToField[property]] ?? property,
+  }));
   const providers = availableProviders();
   const env = getServerEnv();
   const defaultProvider = env.AI_PROVIDER;
@@ -206,6 +218,46 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
         <CardContent className="flex flex-col gap-6">
           <OutreachGenerator leadId={lead.id} providers={providers} qualified={qualifications.length > 0} />
           <DraftsList drafts={drafts} />
+        </CardContent>
+      </Card>
+
+      <Card id="hubspot">
+        <CardHeader>
+          <CardTitle>HubSpot</CardTitle>
+          <CardDescription>
+            {hubspot?.contactId ? (
+              <>
+                {LEAD_SYNC_STATE_LABELS[hubspot.state]} · contact {hubspot.contactId}
+                {hubspot.lastSyncedAt ? (
+                  <>
+                    {" "}
+                    · last synced <LocalTime date={hubspot.lastSyncedAt} relative />
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>{LEAD_SYNC_STATE_LABELS[hubspot?.state ?? "not_synced"]}. Leads are only sent to HubSpot when you approve them here.</>
+            )}
+          </CardDescription>
+          <CardAction>
+            <LeadHubSpotSync
+              leadId={lead.id}
+              leadName={name}
+              integrationStatus={hubspot?.integrationStatus ?? "not_set_up"}
+              state={hubspot?.state ?? "not_synced"}
+              contactId={hubspot?.contactId ?? null}
+              preview={hubspotPreview}
+              hasEmail={!!lead.email}
+            />
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {hubspot?.contactUrl ? <OpenInHubSpot url={hubspot.contactUrl} /> : null}
+          {hubspot?.history.length ? (
+            <HubSpotSyncHistory items={hubspot.history} contactUrl={hubspot.contactUrl ? () => hubspot.contactUrl : undefined} />
+          ) : (
+            <p className="text-sm text-muted-foreground">No sync attempts yet.</p>
+          )}
         </CardContent>
       </Card>
 

@@ -2,7 +2,7 @@
 
 AI-powered B2B prospecting and revenue operations platform. Define an Ideal Customer Profile, import and enrich prospects, qualify them with AI, draft personalized outreach (with human approval), automate workflows through n8n, and sync qualified contacts to HubSpot.
 
-> **Status: Phases 1–5 complete.** Lead and company management, CSV import, ICP Builder, AI lead qualification, AI outreach drafts with human approval, and n8n workflow automation, all backed by Neon PostgreSQL with workspace isolation. Next: HubSpot sync (Phase 6) and deployment (Phase 7). No metrics or data are simulated.
+> **Status: Phases 1–6 complete.** Lead and company management, CSV import, ICP Builder, AI lead qualification, AI outreach drafts with human approval, n8n workflow automation, Clay enrichment and approved HubSpot contact sync, all backed by Neon PostgreSQL with workspace isolation. Next: analytics and deployment (Phase 7). No metrics or data are simulated.
 
 ## Features
 
@@ -27,7 +27,7 @@ AI-powered B2B prospecting and revenue operations platform. Define an Ideal Cust
 | AI | OpenAI / Gemini / Claude behind one provider interface *(Phase 4)* |
 | Automation | n8n via signed webhooks *(Phase 5)* |
 | Enrichment | Clay Public API (company enrichment verified live; optional person enrichment) |
-| Integrations | HubSpot *(Phase 6)* |
+| CRM | HubSpot contact sync (private app, API 2026-09; approved leads only) |
 | Deploy | Vercel *(Phase 7)* |
 
 ## Getting started
@@ -54,6 +54,7 @@ AI_PROVIDER=mock npm run dev
 | `npm run lint` | ESLint |
 | `npm run test:db` | Database integration tests |
 | `npm run db:generate` / `db:migrate` / `db:seed` / `db:studio` | Drizzle workflow (see [Database](docs/DATABASE.md)) |
+| `npm run hubspot:fake` | Local fake HubSpot API for demos without a real CRM (see [Integrations](docs/INTEGRATIONS.md#hubspot)) |
 | `npm run clay:fake` | Local fake Clay API for demos without spending credits (see [Integrations](docs/INTEGRATIONS.md#clay)) |
 
 ## Roadmap
@@ -63,7 +64,7 @@ AI_PROVIDER=mock npm run dev
 3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import ✅
 4. **AI intelligence**: provider abstraction, ICP builder, qualification and scoring, outreach drafts ✅
 5. **Automation**: n8n workflows with execution logging ✅
-6. **Integrations**: Clay enrichment ✅ (manual, bulk, before qualification), HubSpot sync
+6. **Integrations**: Clay enrichment ✅ (manual, bulk, before qualification), HubSpot contact sync ✅ (approval, upsert by email, history, retries)
 7. **Analytics and deployment**: reporting, end-to-end testing, Vercel
 
 ## Documentation

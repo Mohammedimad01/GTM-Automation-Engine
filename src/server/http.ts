@@ -9,6 +9,7 @@ import { redactSecrets } from "@/lib/redact";
 
 import { AiProviderError } from "./ai/types";
 import { ClayError } from "./clay/client";
+import { HubSpotError } from "./hubspot/client";
 import { AppError, fromDatabaseError, ValidationError } from "./errors";
 
 /** Clay failures → clear HTTP errors (never includes the API key). */
@@ -26,6 +27,30 @@ function fromClayError(error: ClayError): AppError {
       return new AppError(422, "clay_validation", error.message);
     default:
       return new AppError(503, "clay_unavailable", error.message);
+  }
+}
+
+/** HubSpot failures → clear HTTP errors (never includes the token). */
+function fromHubSpotError(error: HubSpotError): AppError {
+  switch (error.kind) {
+    case "not_configured":
+      return new AppError(503, "hubspot_not_configured", "HubSpot is not configured. Set HUBSPOT_ACCESS_TOKEN on the server.");
+    case "auth":
+      return new AppError(502, "hubspot_auth", `${error.message} Create a new private app token and update HUBSPOT_ACCESS_TOKEN.`);
+    case "missing_scopes":
+      return new AppError(502, "hubspot_missing_scopes", `${error.message} Add them to the private app in HubSpot.`);
+    case "rate_limit":
+      return new AppError(503, "hubspot_rate_limited", error.message);
+    case "timeout":
+      return new AppError(504, "hubspot_timeout", "HubSpot did not respond in time. Retry; it will not create a duplicate.");
+    case "validation":
+      return new AppError(422, "hubspot_validation", error.message);
+    case "conflict":
+      return new AppError(409, "hubspot_conflict", error.message);
+    case "not_found":
+      return new AppError(404, "hubspot_not_found", error.message);
+    default:
+      return new AppError(503, "hubspot_unavailable", `${error.message} Retry later; it will not create a duplicate.`);
   }
 }
 
@@ -73,7 +98,9 @@ export function errorResponse(error: unknown): NextResponse {
         ? fromAiError(error)
         : error instanceof ClayError
           ? fromClayError(error)
-          : fromDatabaseError(error);
+          : error instanceof HubSpotError
+            ? fromHubSpotError(error)
+            : fromDatabaseError(error);
   if (appError) {
     return NextResponse.json(
       { error: { code: appError.code, message: appError.message, fields: appError.fields } },

@@ -7,7 +7,7 @@
 | Google Gemini | Qualification and outreach (JSON Schema output) | `GEMINI_API_KEY`, `GEMINI_MODEL` | **Implemented, not yet verified live**: same as above |
 | Mock AI provider | Deterministic offline provider for tests and keyless demos | `AI_PROVIDER=mock` | Working; **refused in production**; results are labelled "Mock AI · deterministic test output" |
 | n8n | Workflow automation | `N8N_WEBHOOK_BASE_URL`, `N8N_WEBHOOK_SECRET`, `APP_BASE_URL`, `N8N_AUTO_QUALIFY` | **Verified** end to end against a real n8n 2.35.7 instance (see [WORKFLOWS.md](WORKFLOWS.md)) |
-| HubSpot | CRM contact sync | `HUBSPOT_ACCESS_TOKEN` | Phase 6 |
+| HubSpot | CRM contact sync (approved leads only) | `HUBSPOT_ACCESS_TOKEN` | **Authentication verified live** (2026-12-07: account details + contacts read). Contact create/update tested against a mocked HubSpot API; **live write not yet tested** |
 | Clay | Company enrichment (+ optional person enrichment) | `CLAY_API_KEY`, `CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION`, optional `CLAY_ENRICH_COMPANY_ROUTINE_ID`, `CLAY_ENRICH_PERSON_ROUTINE_ID` | **Company enrichment verified live** (2 real companies, 2026-12-07). Person enrichment implemented, **not yet verified live** |
 | Apollo | Sourcing | `APOLLO_API_KEY` | Deferred |
 
@@ -33,6 +33,53 @@ npm run ai:smoke -- gemini  # one provider
 ```
 
 The script prints the validated score, criteria, missing information, latency and token usage. It also warns if the model treated missing data as a match.
+
+## HubSpot
+
+Authentication uses a **private app access token** (no OAuth: one workspace, one HubSpot account). The token lives only in the server env var `HUBSPOT_ACCESS_TOKEN`; it is never stored in the database, returned by an API or sent to the browser.
+
+### Set up
+
+1. In HubSpot: **Settings → Integrations → Private Apps → Create a private app** (in newer accounts: *Development → Legacy apps → Create → Private*).
+2. Scopes (*Scopes* tab): **`crm.objects.contacts.read`** and **`crm.objects.contacts.write`**. Nothing else is needed.
+3. Copy the access token into `HUBSPOT_ACCESS_TOKEN` (`.env.local`, or Vercel project settings) and restart the app.
+4. **Settings → HubSpot CRM → Connect HubSpot.** The app calls `GET /account-info/2026-09/details` and reads one contact to prove the token and the read scope (read-only). Write access is proven by the first sync.
+
+**Disconnect** switches syncing off for the workspace and keeps links and history. To revoke access completely, also delete or rotate the token in HubSpot and remove the env var.
+
+### How contact sync works
+
+- API version **2026-09** (HubSpot's date-based versioning; supported until 18 months after release).
+- **Approval:** a lead is sent only when someone clicks *Sync to HubSpot* on the lead page and approves the dialog, which lists the exact properties to be sent. Nothing syncs on create, import, qualification or from n8n, and no emails are sent. The approval is recorded on the sync attempt (`details.approval`).
+- **Matching and duplicates:**
+  - A lead not yet linked is sent with `POST /crm/objects/2026-09/contacts/batch/upsert` and `idProperty: "email"`. HubSpot updates the contact that has that email, or creates one. So an existing CRM contact is linked, not duplicated, and a retry can't create a second contact.
+  - A linked lead is updated with `PATCH /crm/objects/2026-09/contacts/{id}`. If that contact was deleted in HubSpot, the app re-matches by email.
+  - A lead **without email** is refused (and the attempt logged): without an email HubSpot can't match, so a create could duplicate.
+  - Concurrent clicks run one sync (transactional advisory lock + "no running attempt" claim). An attempt stuck for 5 minutes is marked interrupted and can be retried.
+- **Field mapping** (standard properties, confirmed in the connected portal): email → `email`, first/last name → `firstname`/`lastname`, job title → `jobtitle`, phone → `phone`, city → `city`, country → `country`, LinkedIn → `hs_linkedin_url`, company name → `company`, company website (or domain) → `website`. **Empty values are never sent**, so a sync never erases data entered in HubSpot. Lifecycle stage and lead status are left to HubSpot.
+- **Storage (existing tables, no migration):** `integrations` (one HubSpot row per workspace: status, last error, mapping), `lead_external_links` (lead ↔ contact id, unique both ways), `integration_sync_logs` (every connection check and sync: status, operation, contact id, error, HubSpot category and correlation id), plus a `crm_synced` activity on success.
+- **Errors and retries:**
+
+| Situation | What happens |
+| --- | --- |
+| Invalid / revoked token (401) | Not retried. Integration marked *error* with the reason; syncs blocked until reconnected |
+| Missing scopes (403 `MISSING_SCOPES`) | Not retried; the missing scope names are shown |
+| Missing email | Refused before calling HubSpot; logged |
+| Duplicate contact | Prevented by email upsert; a 409 (e.g. changing email to one another contact has) shows the existing contact id |
+| Invalid property / value (400) | Not retried; HubSpot's message and the property names are shown |
+| Rate limit (429) | Retried with backoff (honours `Retry-After`, burst window 10 s); the **daily** limit is not retried |
+| 5xx / network error / timeout (15 s) | Retried up to 4 attempts with backoff. All writes are idempotent, so retrying can't duplicate |
+
+Failed attempts show on the lead page and in **CRM Integration** with a **Retry sync** button.
+
+### Local demo without a real CRM
+
+```bash
+npm run hubspot:fake   # fake HubSpot API on :4020 (2026-09 shapes, in-memory)
+HUBSPOT_ACCESS_TOKEN=fake-local-token HUBSPOT_API_BASE_URL=http://localhost:4020 npm run dev
+```
+
+Leads whose email starts with `fail-` are rejected by the fake (to demo failures and retries). Automated tests always use `src/test/fake-hubspot.ts`; `src/test/setup.ts` removes any real token.
 
 ## Clay
 

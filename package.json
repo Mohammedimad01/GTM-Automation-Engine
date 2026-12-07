@@ -18,7 +18,8 @@
     "test:db": "RUN_DB_TESTS=1 vitest run integration",
     "ai:smoke": "tsx --conditions=react-server scripts/ai-smoke.ts",
     "n8n:build": "node scripts/n8n/build-workflows.mjs",
-    "clay:fake": "tsx scripts/fake-clay-server.ts"
+    "clay:fake": "tsx scripts/fake-clay-server.ts",
+    "hubspot:fake": "tsx scripts/fake-hubspot-server.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

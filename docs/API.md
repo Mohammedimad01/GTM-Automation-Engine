@@ -156,6 +156,18 @@ n8n-facing (see [WORKFLOWS.md](WORKFLOWS.md)):
 
 Token hashes are never returned by any endpoint.
 
+## HubSpot CRM
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /api/integrations/hubspot` | `tokenConfigured`, `status` (`not_set_up` / `connected` / `disconnected` / `error`), `lastError`, `account { portalId, uiDomain, accountType }`, `lastCheckedAt`, `lastSyncedAt`, `stats`, `apiVersion`, `requiredScopes`, `history` (20). No HubSpot call; never the token. |
+| `POST /api/integrations/hubspot/connect` | Validates the token with HubSpot (read-only). 200 `{ connected: true, account }` or `{ connected: false, error, kind }`; every check is logged. |
+| `POST /api/integrations/hubspot/disconnect` | Stops syncing for the workspace; links and history kept. |
+| `GET /api/leads/:id/hubspot` | `state` (`not_synced` / `in_progress` / `synced` / `out_of_date` / `failed`), `contactId`, `contactUrl`, `lastSyncedAt`, `history` (10). |
+| `POST /api/leads/:id/hubspot/sync` `{ confirm: true }` | The approval. Creates or updates the contact (matched by email). → `{ status: "succeeded" \| "skipped", operation, contactId, contactUrl, matchedExisting, message }`. Also the retry. |
+
+Errors: not connected 409 `hubspot_not_connected`, no email 422, token rejected 502 `hubspot_auth`, missing scopes 502 `hubspot_missing_scopes`, invalid data 422 `hubspot_validation`, conflict 409 `hubspot_conflict`, rate limited / unavailable 503, timeout 504. Messages never contain the token.
+
 ## Clay enrichment
 
 All of these spend Clay credits only where noted, and only after an explicit confirmation from the UI.

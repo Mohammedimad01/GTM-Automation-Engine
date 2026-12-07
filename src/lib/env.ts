@@ -61,6 +61,8 @@ export const serverEnvSchema = z.object({
 
   // GTM integrations (Phase 6)
   HUBSPOT_ACCESS_TOKEN: optionalString,
+  /** Tests / local fake HubSpot only (npm run hubspot:fake). Defaults to https://api.hubapi.com. */
+  HUBSPOT_API_BASE_URL: optionalString.pipe(z.string().url().optional()),
   CLAY_API_KEY: optionalString,
   /** Override only for tests/local fakes. */
   CLAY_API_BASE_URL: optionalString.pipe(z.string().url().optional()),

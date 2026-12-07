@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { ClayStatus } from "@/app/(app)/settings/clay-status";
 import { DatabaseStatus } from "@/app/(app)/settings/database-status";
+import { HubSpotStatus } from "@/app/(app)/settings/hubspot-status";
 import { IntegrationStatusList } from "@/app/(app)/settings/integration-status";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,17 @@ export default function SettingsPage() {
         <CardContent>
           <Suspense fallback={<Skeleton className="h-20" />}>
             <DatabaseStatus />
+          </Suspense>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>HubSpot CRM</CardTitle>
+          <CardDescription>Private app connection, contact sync status and history. The access token never leaves the server.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-48" />}>
+            <HubSpotStatus />
           </Suspense>
         </CardContent>
       </Card>

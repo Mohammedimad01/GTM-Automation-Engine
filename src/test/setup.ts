@@ -17,5 +17,8 @@ if (process.env.RUN_DB_TESTS === "1") {
 delete process.env.CLAY_API_KEY;
 delete process.env.CLAY_API_BASE_URL;
 process.env.CLAY_AUTO_ENRICH_BEFORE_QUALIFICATION = "false";
+// Same for HubSpot: tests must never write to a real CRM. HubSpot tests inject a fake client.
+delete process.env.HUBSPOT_ACCESS_TOKEN;
+delete process.env.HUBSPOT_API_BASE_URL;
 
 afterEach(() => cleanup());

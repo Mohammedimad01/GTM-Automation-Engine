@@ -37,7 +37,7 @@ users ──< workspaces (owner)
 | `activities` | Activity feed | Keeps history when a lead/company is deleted (`SET NULL`) |
 | `workflows` | n8n workflows the app can trigger | `key` unique per workspace |
 | `workflow_executions` | Each workflow run: input, output, timing, error | Partial index on failed runs |
-| `integrations` | Connected systems (HubSpot, Clay, Apollo, n8n) | One per provider per workspace; credentials stored **encrypted** only |
+| `integrations` | Connected systems (HubSpot, Clay, Apollo, n8n) | One per provider per workspace; credentials stored **encrypted** only. HubSpot uses an env-var token, so `encrypted_credentials` stays null and the row holds status, last error and field mapping |
 | `lead_external_links` | Lead ↔ external record (e.g. HubSpot contact ID) | Unique per integration, both ways, so syncs update instead of duplicating |
 | `integration_sync_logs` | Append-only log of every sync attempt | Never stores credentials |
 
