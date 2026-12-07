@@ -1,37 +1,98 @@
 # API
 
-All endpoints are Next.js Route Handlers under `src/app/api`. Inputs are validated with Zod. Errors return `{ status: "error", message }` with an appropriate HTTP status. Responses never contain secret values.
+REST endpoints are Next.js Route Handlers in `src/app/api`. They are thin: validate input (Zod) → resolve the current workspace → call the data layer in `src/server/` → respond.
 
-## `GET /api/health`
+## Conventions
 
-Runs a real query against the database and reports which integrations have credentials present.
+| | |
+| --- | --- |
+| Success | `{ "data": … }` (lists add `"pagination": { page, pageSize, total, totalPages }`) |
+| Error | `{ "error": { "code", "message", "fields"? } }`, where `fields` maps a field name to a message |
+| Workspace | Every request acts on the current workspace (today: the seeded `default` workspace). Records in other workspaces are reported as **404**, never 403, so their existence isn't revealed. |
+| IDs | UUIDs. A malformed id returns 404 without querying the database. |
+| Unknown fields | Rejected (400). Clients can't set `workspaceId`, `icpScore`, etc. |
+| Secrets | Never returned. Unexpected errors return a reference id; details are logged server-side (redacted). |
+
+| Status | Meaning |
+| --- | --- |
+| 200 / 201 | OK / created |
+| 400 | Malformed JSON, invalid fields (`code: invalid_request`) |
+| 404 | Not found (or in another workspace) |
+| 409 | Conflict: duplicate email/domain, or data changed during an import |
+| 422 | Business rule: e.g. company not in this workspace, lead would have no identity |
+| 500 | Unexpected error (with reference id) |
+| 503 | Database unreachable / workspace not seeded |
+
+## Leads
+
+### `GET /api/leads`
+Query: `search` (name, email or company name), `status` (lead status), `score` (`80-100`, `60-79`, `40-59`, `0-39`, `unscored`), `companyId`, `sort` (`created_desc` default, `created_asc`, `score_desc`, `score_asc`; unscored leads always last), `page` (default 1), `pageSize` (default 25, max 100). Invalid values fall back to defaults.
+
+### `POST /api/leads` → 201
+```json
+{ "firstName": "Jane", "lastName": "Doe", "email": "Jane@Acme.com", "jobTitle": "CTO", "companyId": "…", "status": "new" }
+```
+At least one of `email`, `linkedinUrl`, `firstName`, `lastName` is required. Emails are lowercased; URLs get `https://`. Duplicate email in the workspace (any casing) → 409. `companyId` from another workspace → 422. Records a `lead_created` activity in the same transaction.
+
+### `GET /api/leads/:id`
+The lead with its company (`{ id, name, domain, industry }` or `null`).
+
+### `PATCH /api/leads/:id`
+Partial update. `""` or `null` clears a field. A status change records `lead_status_changed` (with from/to); other changes record `lead_updated`. No-op updates record nothing.
+
+### `DELETE /api/leads/:id`
+Deletes the lead, its qualification results and drafts (DB cascade). Activity history is kept. Returns `{ "id": … }`.
+
+## Companies
+
+### `GET /api/companies`
+Query: `search` (name or domain), `industry` (case-insensitive), `sort` (`name_asc` default, `created_desc`, `leads_desc`), `page`, `pageSize`. Each item includes `leadCount`.
+
+### `POST /api/companies` → 201
+```json
+{ "name": "Acme", "website": "https://www.acme.com", "industry": "Software", "employeeCount": 250 }
+```
+`domain` is normalized (`https://www.Acme.com/x` → `acme.com`) and derived from `website` when omitted. Duplicate domain in the workspace → 409.
+
+### `GET /api/companies/:id` · `PATCH /api/companies/:id`
+Read / partial update.
+
+### `DELETE /api/companies/:id`
+Deletes the company and its enrichment history. **Its leads are kept and unlinked** (`ON DELETE SET NULL`). Returns `{ "id", "unlinkedLeads" }`.
+
+## CSV import
+
+### `POST /api/import/csv` (multipart/form-data)
+| Field | |
+| --- | --- |
+| `file` | `.csv`, max 5 MB / 5,000 rows, header row required. Comma, semicolon or tab delimited; UTF-8 (BOM ok). |
+| `mapping` | JSON `{ field: columnIndex }`. Fields: `email`, `firstName`, `lastName`, `fullName`, `linkedinUrl`, `jobTitle`, `seniority`, `phone`, `city`, `country`, `status`, `notes`, `companyName`, `companyDomain`, `companyWebsite`, `companyIndustry`, `companyEmployees`. At least one identity field is required. |
+| `duplicateStrategy` | `skip` (default): existing leads untouched · `update`: non-empty CSV values overwrite, blanks never erase |
+| `dryRun` | `true` (default): validate and preview, write nothing · `false`: import |
+
+The server re-parses and re-validates the file (the browser preview is not trusted). Each row gets an `action`: `create`, `update`, `skip_existing`, `skip_duplicate` (same email/LinkedIn as an earlier row, `duplicateOfRow` given) or `invalid` (with `errors`). Company problems (bad domain, `"51-200"` employees) are `warnings`: the value is ignored, never guessed.
+
+Response: `{ committed, fileName, summary: { totalRows, toCreate, toUpdate, skippedExisting, skippedDuplicates, invalid, withWarnings, companiesToCreate, companiesMatched }, rows: [...] }`.
+
+On commit, new companies, new leads, updates and one `leads_imported` activity are written in **one transaction**. If a concurrent change causes a duplicate, nothing is saved (409).
+
+## Dashboard
+
+### `GET /api/dashboard`
+Live metrics for the workspace: `totals { leads, qualifiedLeads, highFitLeads, scoredLeads, averageIcpScore (null if none scored), companies }`, `leadsByIndustry` (top 7 + `__other__` + `__unknown__`), `leadsBySource`, `qualification` (every fit category + `unscored`), `recentActivity`. "Qualified" = status Qualified, Contacted, Engaged, Meeting booked or Won.
+
+## Health
+
+### `GET /api/health`
+Runs a live query and reports which integrations have credentials set (names and booleans only).
 
 ```json
 {
   "status": "ok",
   "time": "2026-12-07T06:00:00.000Z",
-  "database": {
-    "status": "connected",
-    "latencyMs": 41,
-    "database": "neondb",
-    "serverVersion": "17.12",
-    "tableCount": 14,
-    "appliedMigrations": 2
-  },
-  "integrations": [
-    { "key": "database", "configured": false, "phase": 2 },
-    { "key": "ai", "configured": false, "phase": 4 }
-  ]
+  "database": { "status": "connected", "latencyMs": 41, "database": "neondb", "serverVersion": "17.12", "tableCount": 14, "appliedMigrations": 2 },
+  "integrations": [{ "key": "database", "configured": true, "phase": 2 }, { "key": "ai", "configured": false, "phase": 4 }]
 }
 ```
 
-`database.status` is `connected`, `not_configured` or `error` (with a redacted `message`).
-`integrations[].configured: true` means the variables are set, not that the connection was tested.
-
-| HTTP | Meaning |
-| --- | --- |
-| 200 | Healthy, or database not configured yet |
-| 503 | Database configured but the query failed (`status: "degraded"`) |
-| 500 | An environment variable is present but invalid |
-
-Planned: `/api/leads`, `/api/companies`, `/api/leads/import`, `/api/icp-profiles`, `/api/qualify`, `/api/outreach`, `/api/webhooks/n8n`, `/api/crm/hubspot/sync`.
+200 healthy (or DB not configured), 503 `status: "degraded"` when the database query fails, 500 invalid environment.

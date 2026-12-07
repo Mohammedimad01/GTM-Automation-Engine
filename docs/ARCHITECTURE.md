@@ -19,6 +19,39 @@ Browser ──► Next.js (Vercel)
 - **No fake data.** Metrics render `—` until backed by real queries.
 - **Cache Components.** `cacheComponents` is enabled: pages prerender a static shell, and request-time data streams in through `<Suspense>`.
 
+## Request flow (Phase 3)
+
+```
+Browser
+  ├─ Pages (Server Components) ──────────────┐
+  │    read data directly, inside <Suspense>  │
+  └─ Client components (forms, dialogs) ──► /api/* Route Handlers
+                                              │  Zod validation, error envelope
+                                              ▼
+                              src/server/*  (data layer, server-only)
+                                getCurrentWorkspace() → every query takes workspaceId
+                                db.batch([...]) = one transaction (write + activity)
+                                              ▼
+                                       Neon PostgreSQL
+```
+
+- **Reads** happen in Server Components, which call `src/server/*` directly (no HTTP hop). Pages render a static shell instantly; data components sit in `<Suspense>` with skeleton fallbacks (required by Cache Components).
+- **Writes** go through the REST API from client components, then `router.refresh()` re-renders the server data. The same API is usable by n8n and other clients later.
+- **Lists are URL-driven:** search, filters, sort and page live in the query string, so views are shareable and survive refresh.
+- **Validation is shared:** the same Zod schemas (`src/lib/validation`) give instant feedback in forms and are enforced again by the API. Database constraints are the final guard, and their errors are translated into friendly messages (`src/server/errors.ts`).
+
+## Workspace isolation
+
+1. `getCurrentWorkspace()` (`src/server/workspace.ts`) decides the workspace for the request. Today it returns the seeded `default` workspace; with authentication only this function changes.
+2. Every data function takes `workspaceId` and filters on it, including joins (`companies.workspace_id = …` on every company join), so even a bad cross-workspace link in the database can't leak names or counts.
+3. Linking a lead to a company checks the company is in the same workspace (the FK alone only proves it exists).
+4. Records in other workspaces are "not found" (404).
+5. Integration tests (`src/server/*.integration.test.ts`) create two throwaway workspaces and assert that B can't read, list, update, delete, link to or count A's data.
+
+## Transactions
+
+The Neon HTTP driver has no interactive transactions, so writes use `db.batch([...])`, which runs all statements in one transaction. A lead and its activity entry are saved together; a CSV import (companies + leads + updates + activity) is all-or-nothing. IDs are generated in the app (UUIDv7), so rows created in the same batch can reference each other.
+
 ## Folder structure
 
 ```
@@ -31,12 +64,24 @@ src/
       page.tsx               Dashboard  (/)
       leads/ companies/ icp/ qualification/ outreach/
       automations/ crm/ analytics/ settings/
+    (app)/leads/import/      CSV import wizard page
+    (app)/leads/[id]/        Lead detail
+    (app)/companies/[id]/    Company profile
+    (app)/error.tsx, not-found.tsx   In-shell error / 404
     api/
       health/route.ts        GET /api/health
+      leads/, leads/[id]/    Lead CRUD
+      companies/, companies/[id]/   Company CRUD
+      import/csv/            CSV import (multipart)
+      dashboard/             Live metrics
+  server/                    Data layer (server-only): workspace, leads, companies,
+                             import, dashboard, activities, errors, http helpers
   components/
-    ui/                      shadcn/ui primitives
+    ui/                      shadcn/ui primitives (+ dialog, alert-dialog, dropdown, select, toaster)
+    leads/, companies/, import/, dashboard/   Feature components
     layout/                  AppSidebar, SidebarNav, MobileNav, Topbar, Brand
-    shared/                  PageHeader, EmptyState, StatCard, ModulePlaceholder
+    shared/                  PageHeader, EmptyState, ErrorState, StatCard, ListToolbar,
+                             Pagination, ConfirmDialog, FormField, badges, ActivityList…
   config/navigation.ts       Module registry (routes, icons, phases)
   db/
     index.ts                 Drizzle client (Neon HTTP driver, server-only)
@@ -44,6 +89,12 @@ src/
     constants.ts             Default workspace slug
     schema/                  Tables, enums, relations (one file per domain)
   lib/
+    domain.ts                Enum values + labels shared by client and server
+    validation/              Zod schemas (leads, companies, import)
+    import/                  CSV field mapping + row validation (shared)
+    csv.ts                   Dependency-free CSV parser
+    normalize.ts             Email/domain/URL normalization
+    api-client.ts            Browser fetch helper
     env.ts                   Validated server env + integration status
     redact.ts                Strips credentials from error messages
     utils.ts                 cn() class merger

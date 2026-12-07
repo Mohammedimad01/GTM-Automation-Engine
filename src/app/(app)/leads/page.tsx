@@ -1,25 +1,61 @@
-import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { FileUp, Plus } from "lucide-react";
 
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
-import { getNavItem } from "@/config/navigation";
+import { AddLeadButton } from "@/components/leads/add-lead-button";
+import { PageHeader } from "@/components/shared/page-header";
+import { TableSkeleton } from "@/components/shared/table-skeleton";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { listCompanyOptions } from "@/server/companies";
+import { getCurrentWorkspace } from "@/server/workspace";
 
-const item = getNavItem("/leads");
+import { LeadsView } from "./leads-view";
 
-export const metadata = { title: item?.title };
+export const metadata = { title: "Leads" };
 
-export default function LeadsPage() {
-  if (!item) notFound();
+export default function LeadsPage({ searchParams }: PageProps<"/leads">) {
   return (
-    <ModulePlaceholder
-      item={item}
-      plannedCapabilities={[
-      "Add a lead manually with validation",
-      "Import leads from CSV with row-level error reporting",
-      "Edit and delete leads",
-      "Search, filter by industry and status",
-      "Sort by ICP score",
-      "Lead detail view with activity history",
-      ]}
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Leads"
+        description="Add, import, search and manage prospects."
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/leads/import">
+                <FileUp aria-hidden /> Import CSV
+              </Link>
+            </Button>
+            <Suspense
+              fallback={
+                <Button disabled>
+                  <Plus aria-hidden /> Add lead
+                </Button>
+              }
+            >
+              <AddLeadAction />
+            </Suspense>
+          </>
+        }
+      />
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-9" />
+            <TableSkeleton columns={6} />
+          </div>
+        }
+      >
+        <LeadsView searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
+}
+
+async function AddLeadAction() {
+  await connection();
+  const workspace = await getCurrentWorkspace();
+  return <AddLeadButton companies={await listCompanyOptions(workspace.id)} />;
 }

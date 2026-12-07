@@ -79,10 +79,19 @@ Chosen for the queries the app will run: leads by workspace + status / score / s
 3. `npm run db:migrate`, then `npm run test:db`.
 4. Commit schema and migration together. Never edit an applied migration; add a new one.
 
+## How the app uses the schema (Phase 3)
+
+No schema changes or migrations were needed for Phase 3.
+
+- **Duplicates:** emails and domains are normalized (lowercase, bare domain) before saving; the case-insensitive unique indexes are the final guard and their violations become 409 responses.
+- **CSV import** looks up existing leads with `lower(email) IN (…)`, which matches the `(workspace_id, lower(email))` index.
+- **Lead counts per company** and **dashboard breakdowns** are computed with `GROUP BY` queries scoped to the workspace.
+- **Known gap:** `activity_type` has no `company_updated` / `company_deleted` values, so company edits and deletions are not written to the activity feed (company creation is). Adding them needs a small migration; proposed for a later phase.
+
 ## Current state
 
 | | |
 | --- | --- |
 | Neon project | `gtm-automation-engine` (AWS us-east-1, Postgres 17) |
 | Migrations applied | `0000_initial_schema`, `0001_updated_at_triggers` |
-| Seeded | 1 owner user, `default` workspace. No leads, companies or metrics. |
+| Seeded | 1 owner user, `default` workspace. No leads, companies or metrics (test data from Phase 3 verification was removed). |

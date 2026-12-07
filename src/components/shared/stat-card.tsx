@@ -20,7 +20,7 @@ export function StatCard({ label, icon: Icon, value, hint }: StatCardProps) {
       </CardHeader>
       <CardContent className="flex flex-col gap-1">
         <span
-          className={empty ? "text-2xl font-semibold text-muted-foreground/60" : "text-2xl font-semibold tabular-nums"}
+          className={empty ? "text-2xl font-semibold text-muted-foreground/60" : "text-2xl font-semibold"}
           aria-label={empty ? `${label}: no data yet` : undefined}
         >
           {empty ? "—" : value}

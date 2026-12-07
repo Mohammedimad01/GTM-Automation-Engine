@@ -18,7 +18,7 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `npm run dev`: dev server on :3000
 - `npm run build`: production build (must pass before any commit)
 - `npm test`: unit tests · `npm run typecheck` · `npm run lint`
-- `npm run test:db`: DB integration tests (needs DATABASE_URL)
+- `npm run test:db`: all `*.integration.test.ts` against the real DB (throwaway workspaces, auto-cleaned)
 - `npm run db:generate` → review SQL → `npm run db:migrate` · `npm run db:seed` · `npm run db:studio`
 
 ## Layout
@@ -29,6 +29,8 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 - `src/components/shared/`: app-level reusable components (PageHeader, EmptyState, StatCard)
 - `src/config/navigation.ts`: single source of truth for modules/routes
 - `src/lib/env.ts`: Zod-validated server env (`server-only`)
+- `src/server/`: data layer (server-only). Every function takes `workspaceId`; use `getCurrentWorkspace()` to get it
+- `src/lib/validation/`, `src/lib/domain.ts`: Zod schemas and enum labels shared by forms and API
 - `src/db/`: Drizzle client (`index.ts`, server-only), schema, health check
 - `drizzle/`: generated SQL migrations (never edit an applied one)
 - `scripts/`: migrate and seed (tooling)
@@ -48,12 +50,15 @@ Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
 11. With Cache Components, request-time reads (`cookies()`, `headers()`, `connection()`, `usePathname` on dynamic routes) must sit inside `<Suspense>`.
 12. Run `npm run build`, `npm test` and `npm run lint` after each phase and fix errors before moving on.
 13. Schema changes go through Drizzle migrations; every FK gets an index (enforced by `src/db/schema.test.ts`).
-14. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
+14. Every query is scoped by `workspace_id`, including joins; linking records checks they are in the same workspace. Other-workspace records are 404.
+15. Multi-statement writes use `db.batch([...])` (one transaction) and write an activity entry with the change.
+16. Route handlers use `handle()` from `src/server/http.ts` (it rethrows Next.js internal errors via `unstable_rethrow`).
+17. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
 
 ## Phase status
 - [x] Phase 1: Foundation
 - [x] Phase 2: Database (Neon + Drizzle)
-- [ ] Phase 3: Core app (dashboard, leads, companies, CRUD, CSV import)
+- [x] Phase 3: Core app (dashboard, leads, companies, CRUD, CSV import)
 - [ ] Phase 4: AI (provider abstraction, ICP, qualification, outreach)
 - [ ] Phase 5: Automation (n8n)
 - [ ] Phase 6: Integrations (Clay, HubSpot)

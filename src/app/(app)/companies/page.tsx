@@ -1,23 +1,28 @@
-import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { ModulePlaceholder } from "@/components/shared/module-placeholder";
-import { getNavItem } from "@/config/navigation";
+import { AddCompanyButton } from "@/components/companies/add-company-button";
+import { PageHeader } from "@/components/shared/page-header";
+import { TableSkeleton } from "@/components/shared/table-skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const item = getNavItem("/companies");
+import { CompaniesView } from "./companies-view";
 
-export const metadata = { title: item?.title };
+export const metadata = { title: "Companies" };
 
-export default function CompaniesPage() {
-  if (!item) notFound();
+export default function CompaniesPage({ searchParams }: PageProps<"/companies">) {
   return (
-    <ModulePlaceholder
-      item={item}
-      plannedCapabilities={[
-      "Company profiles: website, industry, employee count",
-      "Business description",
-      "Enrichment history (Clay) with source and timestamp",
-      "Associated contacts",
-      ]}
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Companies" description="Company profiles, enrichment history and associated leads." actions={<AddCompanyButton />} />
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-9" />
+            <TableSkeleton columns={6} />
+          </div>
+        }
+      >
+        <CompaniesView searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

@@ -15,7 +15,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
     "db:check": "drizzle-kit check",
-    "test:db": "RUN_DB_TESTS=1 vitest run src/db/schema.integration.test.ts"
+    "test:db": "RUN_DB_TESTS=1 vitest run integration"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -29,6 +29,7 @@
     "react-dom": "19.3.1",
     "recharts": "^3.11.3",
     "server-only": "^0.0.1",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"

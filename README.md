@@ -2,7 +2,15 @@
 
 AI-powered B2B prospecting and revenue operations platform. Define an Ideal Customer Profile, import and enrich prospects, qualify them with AI, draft personalized outreach (with human approval), automate workflows through n8n, and sync qualified contacts to HubSpot.
 
-> **Status: Phase 2 (Database) complete.** Neon PostgreSQL schema (14 tables) with Drizzle migrations, verified by integration tests. Modules show an honest "not built yet" state until Phase 3; no metrics or data are simulated.
+> **Status: Phase 3 (Core application) complete.** Live dashboard, lead and company management, and a validated CSV import, all backed by Neon PostgreSQL with workspace isolation. AI qualification (Phase 4) and n8n automation (Phase 5) are next. No metrics or data are simulated.
+
+## Features
+
+- **Dashboard:** total, qualified and high-fit leads, average ICP score, companies, leads by industry, lead sources, qualification distribution and recent activity, all computed live in PostgreSQL.
+- **Leads:** list with search (name, email, company), status and ICP-score filters, sorting, pagination; create, edit, delete with confirmation; detail page with activity timeline.
+- **Companies:** list with search, industry filter and lead counts; profile pages with associated leads and enrichment history; deleting a company keeps its leads.
+- **CSV import:** upload → auto-mapped columns → server-side validation with row-level errors, in-file and existing duplicate detection → one-transaction import → results. Re-importing the same file creates nothing.
+- **REST API** for all of the above (see [API](docs/API.md)).
 
 ## Stack
 
@@ -44,7 +52,7 @@ npm run dev                  # http://localhost:3000
 
 1. **Foundation**: architecture, design system, app shell, env validation ✅
 2. **Database**: Neon, Drizzle schema and migrations ✅
-3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import
+3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import ✅
 4. **AI intelligence**: provider abstraction, ICP builder, qualification and scoring, outreach drafts
 5. **Automation**: n8n workflows with execution logging
 6. **Integrations**: Clay enrichment, HubSpot sync

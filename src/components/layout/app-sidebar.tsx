@@ -16,7 +16,7 @@ export function AppSidebar() {
         </Suspense>
       </div>
       <div className="border-t border-sidebar-border px-4 py-3 text-[11px] text-muted-foreground">
-        Phase 2 · Database
+        Phase 3 · Core application
       </div>
     </aside>
   );

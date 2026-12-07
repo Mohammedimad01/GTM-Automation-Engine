@@ -28,7 +28,14 @@ type HealthRow = {
 
 /** Runs one real round-trip query against the database and reports what it found. */
 export async function checkDatabaseHealth(): Promise<DatabaseHealth> {
-  if (!getServerEnv().DATABASE_URL) return { status: "not_configured" };
+  let configured: boolean;
+  try {
+    configured = !!getServerEnv().DATABASE_URL;
+  } catch (error) {
+    // Invalid env must not crash the Settings page; report it like any other DB problem.
+    return { status: "error", message: redactSecrets(error instanceof Error ? error.message : "Invalid environment") };
+  }
+  if (!configured) return { status: "not_configured" };
 
   const started = performance.now();
   try {

@@ -1,0 +1,157 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Building2, Mail, MapPin, Phone, Sparkles } from "lucide-react";
+import { z } from "zod";
+
+import { LeadActions } from "@/components/leads/lead-actions";
+import { ActivityList } from "@/components/shared/activity-list";
+import { FitBadge, LeadStatusBadge, ScoreBadge } from "@/components/shared/badges";
+import { LocalTime } from "@/components/shared/local-time";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { leadDisplayName } from "@/lib/display";
+import { leadSourceLabels } from "@/lib/domain";
+import { listActivities } from "@/server/activities";
+import { listCompanyOptions } from "@/server/companies";
+import { getLead } from "@/server/leads";
+import { getCurrentWorkspace } from "@/server/workspace";
+
+export const metadata = { title: "Lead" };
+
+export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Link href="/leads" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden /> Leads
+      </Link>
+      <Suspense fallback={<DetailSkeleton />}>
+        <LeadDetail params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const workspace = await getCurrentWorkspace();
+  const lead = await getLead(workspace.id, id);
+  if (!lead) notFound();
+  const [activity, companies] = await Promise.all([listActivities(workspace.id, { leadId: id, limit: 20 }), listCompanyOptions(workspace.id)]);
+  const name = leadDisplayName(lead);
+  const location = [lead.city, lead.country].filter(Boolean).join(", ");
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {[lead.jobTitle, lead.company?.name].filter(Boolean).join(" at ") || "No title or company"}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <LeadStatusBadge status={lead.status} />
+            <span className="text-xs text-muted-foreground">
+              Source: {leadSourceLabels[lead.source]} · Added <LocalTime date={lead.createdAt} />
+            </span>
+          </div>
+        </div>
+        <LeadActions lead={lead} name={name} companies={companies} layout="buttons" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Contact</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <Detail icon={Mail} label="Email" value={lead.email ? <a className="hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a> : null} />
+              <Detail icon={Phone} label="Phone" value={lead.phone} />
+              <Detail
+                icon={Building2}
+                label="Company"
+                value={lead.company ? <Link className="hover:underline" href={`/companies/${lead.company.id}`}>{lead.company.name}</Link> : null}
+              />
+              <Detail icon={MapPin} label="Location" value={location || null} />
+              <Detail
+                label="LinkedIn"
+                value={lead.linkedinUrl ? <a className="break-all hover:underline" href={lead.linkedinUrl} target="_blank" rel="noopener noreferrer">{lead.linkedinUrl}</a> : null}
+              />
+              <Detail label="Seniority" value={lead.seniority} />
+            </dl>
+            {lead.notes ? (
+              <div className="mt-5 border-t pt-4">
+                <p className="mb-1 text-xs text-muted-foreground">Notes</p>
+                <p className="whitespace-pre-wrap text-sm">{lead.notes}</p>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" aria-hidden /> ICP qualification
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {lead.icpScore === null ? (
+              <p className="text-sm text-muted-foreground">Not scored yet. AI qualification against your ICP arrives in Phase 4.</p>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl">
+                    <ScoreBadge score={lead.icpScore} />
+                  </span>
+                  <span className="text-sm text-muted-foreground">/ 100</span>
+                </div>
+                <FitBadge category={lead.fitCategory} />
+                {lead.qualifiedAt ? (
+                  <p className="text-xs text-muted-foreground">
+                    Scored <LocalTime date={lead.qualifiedAt} relative />
+                  </p>
+                ) : null}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Activity</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActivityList items={activity} />
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+function Detail({ label, value, icon: Icon }: { label: string; value: React.ReactNode; icon?: typeof Mail }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
+        {label}
+      </dt>
+      <dd className="text-sm">{value ?? <span className="text-muted-foreground">—</span>}</dd>
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true">
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-4 w-48" />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Skeleton className="h-48 lg:col-span-2" />
+        <Skeleton className="h-48" />
+      </div>
+    </div>
+  );
+}
