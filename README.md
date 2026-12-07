@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GTM Automation Engine
 
-## Getting Started
+AI-powered B2B prospecting and revenue operations platform. Define an Ideal Customer Profile, import and enrich prospects, qualify them with AI, draft personalized outreach (with human approval), automate workflows through n8n, and sync qualified contacts to HubSpot.
 
-First, run the development server:
+> **Status: Phase 1 (Foundation).** The app shell, design system, routing and environment validation are in place. Modules show an honest "not built yet" state; no metrics or data are simulated.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| UI | Tailwind CSS v4, shadcn/ui (Radix), Lucide, Recharts |
+| Validation | Zod |
+| Database | Neon PostgreSQL + Drizzle ORM *(Phase 2)* |
+| AI | OpenAI / Gemini / Claude behind one provider interface *(Phase 4)* |
+| Automation | n8n via signed webhooks *(Phase 5)* |
+| Integrations | Clay, Apollo.io, HubSpot *(Phase 6)* |
+| Deploy | Vercel *(Phase 7)* |
+
+## Getting started
+
+Requires Node.js 20.9+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # optional in Phase 1
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm test` | Unit tests (Vitest) |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Roadmap
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Foundation**: architecture, design system, app shell, env validation ✅
+2. **Database**: Neon, Drizzle schema and migrations
+3. **Core app**: dashboard, leads, companies, CRUD APIs, CSV import
+4. **AI intelligence**: provider abstraction, ICP builder, qualification and scoring, outreach drafts
+5. **Automation**: n8n workflows with execution logging
+6. **Integrations**: Clay enrichment, HubSpot sync
+7. **Analytics and deployment**: reporting, end-to-end testing, Vercel
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database](docs/DATABASE.md)
+- [API](docs/API.md)
+- [Workflows](docs/WORKFLOWS.md)
+- [Integrations](docs/INTEGRATIONS.md)
+- [Deployment](docs/DEPLOYMENT.md)

@@ -1,0 +1,54 @@
+# GTM Automation Engine: project instructions for Claude Code
+
+@AGENTS.md
+
+## What this is
+AI-powered B2B prospecting and revenue operations platform (portfolio project).
+Modules: Dashboard, Leads, Companies, ICP Builder, AI Qualification, AI Outreach,
+Automation Center (n8n), CRM Integration (HubSpot), Analytics, Settings.
+
+## Stack
+- Next.js 16 (App Router, `cacheComponents: true`), React 19, TypeScript strict
+- Tailwind CSS v4 (tokens in `src/app/globals.css`), shadcn/ui (Radix) in `src/components/ui`, Lucide icons, Recharts
+- Zod for validation (env, API inputs, AI output)
+- Drizzle ORM + Neon PostgreSQL (Phase 2)
+- Vitest + Testing Library for tests
+
+## Commands
+- `npm run dev`: dev server on :3000
+- `npm run build`: production build (must pass before any commit)
+- `npm test`: unit tests · `npm run typecheck` · `npm run lint`
+
+## Layout
+- `src/app/(app)/`: routed modules sharing the sidebar shell (`layout.tsx`)
+- `src/app/api/`: Route Handlers
+- `src/components/ui/`: shadcn primitives (do not add business logic here)
+- `src/components/layout/`: sidebar, top bar, mobile nav
+- `src/components/shared/`: app-level reusable components (PageHeader, EmptyState, StatCard)
+- `src/config/navigation.ts`: single source of truth for modules/routes
+- `src/lib/env.ts`: Zod-validated server env (`server-only`)
+- `docs/`: architecture, database, API, workflows, integrations, deployment
+
+## Rules (mandatory)
+1. Work phase by phase; wait for the user's approval between phases.
+2. Inspect files before modifying them. Don't rewrite working code needlessly.
+3. Never read `process.env` outside `src/lib/env.ts`. Never import `@/lib/env` from a Client Component.
+4. Never commit `.env*` files except `.env.example`. Never print secret values in logs, errors or API responses.
+5. Validate every API input and every AI response with Zod.
+6. Handle loading, empty, success and error states in every UI.
+7. No fake data. Metrics come from the database; anything simulated must be labelled "Demo data".
+8. Don't claim an integration works until it has been tested against the real service.
+9. AI must not fabricate company facts; missing data is reported as missing.
+10. No automatic mass outreach: drafts need human approval before sending.
+11. With Cache Components, request-time reads (`cookies()`, `headers()`, `connection()`, `usePathname` on dynamic routes) must sit inside `<Suspense>`.
+12. Run `npm run build`, `npm test` and `npm run lint` after each phase and fix errors before moving on.
+13. Explain changes in beginner-friendly terms (the user is learning GTM engineering).
+
+## Phase status
+- [x] Phase 1: Foundation
+- [ ] Phase 2: Database (Neon + Drizzle)
+- [ ] Phase 3: Core app (dashboard, leads, companies, CRUD, CSV import)
+- [ ] Phase 4: AI (provider abstraction, ICP, qualification, outreach)
+- [ ] Phase 5: Automation (n8n)
+- [ ] Phase 6: Integrations (Clay, HubSpot)
+- [ ] Phase 7: Analytics and deployment
