@@ -2,6 +2,8 @@
 
 A B2B prospecting and revenue-operations app that takes a prospect from **"a name and a company"** to **"a qualified, CRM-ready contact with an approved first message"**: Clay enrichment → AI qualification against your Ideal Customer Profile → AI-drafted outreach with human approval → HubSpot sync, orchestrated by n8n, on Next.js 16 and Neon PostgreSQL.
 
+**Live demo:** [gtm-automation-engine.vercel.app](https://gtm-automation-engine.vercel.app) (read-only; fictional demo data).
+
 Every automated step is visible and logged. Anything that costs money or leaves the system (enrichment credits, CRM writes) needs an explicit approval, and the app never sends messages.
 
 ![Dashboard](docs/screenshots/dashboard.png)
@@ -106,5 +108,5 @@ Try Clay and HubSpot without accounts: `npm run clay:fake` and `npm run hubspot:
 - **Clay person enrichment** is implemented but not verified live; its credit cost is unknown.
 - **Rate limiting** covers login only and is per server instance; use Vercel Firewall rules for global limits.
 - **No Content-Security-Policy** yet.
-- **Not deployed yet:** the Vercel/hosted-n8n setup is documented but has not been performed; n8n was verified on a local instance.
+- **No hosted n8n yet:** the app is deployed on Vercel with a Neon production database, but n8n is not hosted, so the live demo has no n8n connected. Both workflows were verified on a local n8n instance; hosting steps are in [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - No load testing; no business results (reply rates, pipeline) are claimed.

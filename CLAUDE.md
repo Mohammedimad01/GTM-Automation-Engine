@@ -104,7 +104,7 @@ Goal: a working, demo-able GTM engine end to end. Working functionality over vis
   - Analytics page from real data; Gemini verified live (thinking headroom, 60 s timeout, transient retry, quota message)
   - 12-step browser E2E (live Clay, Gemini, HubSpot), n8n re-verified on 2.35.7, UI sweep desktop/mobile
   - Docs: SETUP, DEPLOYMENT, SECURITY, TEST_REPORT, CASE_STUDY, DEMO_SCRIPT, diagrams, screenshots
-  - Not done yet: the actual Vercel/hosted-n8n deployment (documented in docs/DEPLOYMENT.md)
+  - Deployed on Vercel (https://gtm-automation-engine.vercel.app) with the Neon `main` branch; hosted n8n not set up yet (docs/DEPLOYMENT.md)
 - Deferred (post-MVP): user accounts, roles and team members, `company_updated`/`company_deleted`
   activity types (skipped by decision; no migration), Apollo, text-search indexes,
   a UI toggle for auto-enrichment (needs a workspace settings column → migration).
