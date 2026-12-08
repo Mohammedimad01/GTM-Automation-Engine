@@ -1,6 +1,6 @@
 # GTM Automation Engine
 
-A B2B prospecting and revenue-operations app that takes a prospect from **"a name and a company"** to **"a qualified, CRM-ready contact with an approved first message"**: Clay enrichment → AI qualification against your Ideal Customer Profile → AI-drafted outreach with human approval → HubSpot sync, orchestrated by n8n, on Next.js 16 and Neon PostgreSQL.
+A B2B prospecting and revenue-operations app that takes a prospect from **"a name and a company"** to **"a qualified, CRM-ready contact with an approved first message"**: Clay enrichment → AI qualification against your Ideal Customer Profile → AI-drafted outreach with human approval → HubSpot sync, built on Next.js 16 and Neon PostgreSQL. Two n8n workflows can trigger the qualification and outreach-drafting steps from outside the app.
 
 **Live demo:** [gtm-automation-engine.vercel.app](https://gtm-automation-engine.vercel.app) (read-only; fictional demo data).
 
