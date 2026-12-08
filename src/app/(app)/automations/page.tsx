@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CheckCircle2, CircleDashed, Download, TriangleAlert, Workflow } from "lucide-react";
+import { CheckCircle2, CircleDashed, Download, Workflow } from "lucide-react";
 
 import { OwnerOnly, ReadOnlyHint } from "@/components/auth/owner-context";
 import { RunWorkflowForm } from "@/components/automation/run-workflow-form";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { leadDisplayName } from "@/lib/display";
 import { leadListQuerySchema } from "@/lib/validation/leads";
+import { isOwner } from "@/server/auth";
 import { automationConfig, listRuns, type Run, type RunStatus } from "@/server/automation/runs";
 import { ensureWorkflows, WORKFLOW_DEFINITIONS, WORKFLOW_KEYS, type WorkflowKey } from "@/server/automation/workflows";
 import { listLeads } from "@/server/leads";
@@ -42,7 +43,7 @@ export default function AutomationsPage({ searchParams }: PageProps<"/automation
 }
 
 function formatDuration(ms: number | null) {
-  if (ms === null) return "—";
+  if (ms === null) return "Not finished";
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
@@ -60,6 +61,7 @@ async function AutomationCenter({ searchParams }: { searchParams: Promise<Record
     listLeads(workspace.id, leadListQuerySchema.parse({ pageSize: "100" })),
   ]);
   const config = automationConfig();
+  const owner = await isOwner();
   const leadOptions = recentLeads.items.map((l) => ({ id: l.id, name: `${leadDisplayName(l)}${l.icpScore !== null ? ` · ${l.icpScore}` : ""}` }));
 
   return (
@@ -69,12 +71,15 @@ async function AutomationCenter({ searchParams }: { searchParams: Promise<Record
           <CheckCircle2 className="size-4 text-success" aria-hidden /> n8n is configured. Webhooks are authenticated with your shared secret; each run gets its own short-lived token.
         </div>
       ) : (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-sm">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          <span>
-            n8n is not configured. Set <code className="font-mono text-xs">{config.missing.join(", ")}</code>, then import the workflow files below into n8n. Setup steps are in{" "}
-            <code className="font-mono text-xs">docs/WORKFLOWS.md</code>.
-          </span>
+        <div className="rounded-lg border bg-card px-4 py-3 text-sm text-muted-foreground shadow-card">
+          {owner ? (
+            <>
+              n8n is not connected yet. Set <code className="font-mono text-xs text-foreground">{config.missing.join(", ")}</code>, then import the workflow files below into
+              n8n. Setup steps are in <code className="font-mono text-xs text-foreground">docs/WORKFLOWS.md</code>.
+            </>
+          ) : (
+            <>n8n is not connected to this demo deployment. The workflow files below can be downloaded and imported into any n8n instance.</>
+          )}
         </div>
       )}
 
@@ -221,7 +226,7 @@ function RunRow({ run }: { run: Run }) {
             </div>
             <div>
               <dt className="inline text-muted-foreground">n8n execution: </dt>
-              <dd className="inline font-mono">{run.n8nExecutionId ?? "—"}</dd>
+              <dd className="inline font-mono">{run.n8nExecutionId ?? "None"}</dd>
             </div>
             <div>
               <dt className="inline text-muted-foreground">Idempotency key: </dt>

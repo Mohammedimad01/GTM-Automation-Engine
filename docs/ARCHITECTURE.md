@@ -68,7 +68,7 @@ Visitors get a read-only demo; the owner signs in to change anything (see [SECUR
 - **Server-first.** Pages are Server Components; data is fetched on the server. Client Components are used only for interactivity (forms, menus, charts).
 - **Secrets stay on the server.** All env access goes through `src/lib/env.ts`, which imports `server-only`, so importing it from client code fails the build.
 - **Validate at boundaries.** Zod validates env vars, API inputs, CSV rows, AI output and incoming webhooks.
-- **No fake data.** Metrics render `—` until backed by real queries.
+- **No fake data.** Metrics come from real queries; with no data a page shows an explicit empty state ("No data", "Not set").
 - **Cache Components.** `cacheComponents` is enabled: pages prerender a static shell, and request-time data streams in through `<Suspense>`.
 
 ## Request flow (Phase 3)
@@ -129,7 +129,7 @@ n8n orchestrates; the app owns data and AI. n8n calls narrow, token-authenticate
 ```
 src/
   app/
-    layout.tsx               Root HTML, fonts, dark theme
+    layout.tsx               Root HTML, fonts (Inter, Geist Mono), light theme
     not-found.tsx
     (app)/                   Route group: every page shares the app shell
       layout.tsx             Sidebar + top bar
@@ -190,4 +190,4 @@ scripts/                     migrate.ts (transactional), seed.ts, ai-smoke.ts, f
 
 ## Design system
 
-Tokens live in `src/app/globals.css` as CSS variables (shadcn convention) and are exposed to Tailwind through `@theme inline`. The app is dark-first: charcoal neutrals, white text, an indigo/violet `primary`, plus `success`/`warning`/`destructive` and five chart colors.
+Tokens live in `src/app/globals.css` as CSS variables (shadcn convention) and are exposed to Tailwind through `@theme inline`. The theme is light and takes its colour system from Stripe's design language: deep navy ink (`#0d253d`) on white cards over a cool off-white canvas (`#f6f9fc`), electric indigo (`#533afd`) reserved for primary actions, links and the active navigation item, `#e3e8ee` hairline borders, a subtle navy-tinted card shadow, pill-shaped buttons and tags, 12 px cards and 6 px inputs. Page titles use a light (300) weight with tight tracking, and table numbers use tabular figures. Inter replaces the reference's proprietary font. Success, warning and destructive colours are accessible additions (WCAG AA on white).

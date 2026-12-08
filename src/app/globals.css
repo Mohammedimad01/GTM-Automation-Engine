@@ -1,87 +1,77 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
-
 /*
- * Design tokens (shadcn/ui convention). The app ships dark-first:
- * charcoal neutrals, white type, a restrained indigo/violet accent.
- * Light values are kept so components stay theme-able later.
+ * Design tokens (shadcn/ui convention), light theme inspired by Stripe's
+ * colour system: deep navy ink on white and cool off-white surfaces,
+ * electric indigo reserved for primary actions and links, hairline borders.
+ * Success / warning / destructive are accessible additions (WCAG AA on white).
  */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.2 0.005 270);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.005 270);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.005 270);
-  --primary: oklch(0.55 0.19 275);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0.003 270);
-  --secondary-foreground: oklch(0.25 0.005 270);
-  --muted: oklch(0.96 0.003 270);
-  --muted-foreground: oklch(0.5 0.01 270);
-  --accent: oklch(0.95 0.01 275);
-  --accent-foreground: oklch(0.25 0.005 270);
-  --destructive: oklch(0.58 0.22 27);
-  --success: oklch(0.6 0.15 155);
-  --warning: oklch(0.75 0.15 75);
-  --border: oklch(0.91 0.004 270);
-  --input: oklch(0.91 0.004 270);
-  --ring: oklch(0.55 0.19 275);
-  --chart-1: oklch(0.62 0.19 275);
-  --chart-2: oklch(0.65 0.15 230);
-  --chart-3: oklch(0.7 0.13 175);
-  --chart-4: oklch(0.75 0.14 75);
-  --chart-5: oklch(0.65 0.2 330);
-  --sidebar: oklch(0.97 0.002 270);
-  --sidebar-foreground: oklch(0.25 0.005 270);
-  --sidebar-accent: oklch(0.93 0.006 270);
-  --sidebar-accent-foreground: oklch(0.2 0.005 270);
-  --sidebar-border: oklch(0.91 0.004 270);
-}
+  --radius: 0.75rem;
 
-.dark {
-  --background: oklch(0.165 0.004 270);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.2 0.005 270);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.21 0.005 270);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.66 0.17 275);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.25 0.006 270);
-  --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.24 0.005 270);
-  --muted-foreground: oklch(0.7 0.01 270);
-  --accent: oklch(0.26 0.012 275);
-  --accent-foreground: oklch(0.97 0 0);
-  --destructive: oklch(0.65 0.2 25);
-  --success: oklch(0.72 0.15 155);
-  --warning: oklch(0.8 0.14 80);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.66 0.17 275);
-  --chart-1: oklch(0.68 0.17 275);
-  --chart-2: oklch(0.7 0.13 230);
-  --chart-3: oklch(0.74 0.12 175);
-  --chart-4: oklch(0.8 0.13 80);
-  --chart-5: oklch(0.7 0.18 330);
-  --sidebar: oklch(0.145 0.004 270);
-  --sidebar-foreground: oklch(0.85 0.005 270);
-  --sidebar-accent: oklch(0.22 0.008 275);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(1 0 0 / 7%);
+  /* Surfaces */
+  --background: #f6f9fc; /* canvas-soft */
+  --card: #ffffff; /* canvas */
+  --popover: #ffffff;
+  --sidebar: #ffffff;
+
+  /* Ink */
+  --foreground: #0d253d; /* ink */
+  --card-foreground: #0d253d;
+  --popover-foreground: #0d253d;
+  --muted-foreground: #64748d; /* ink-mute */
+  --sidebar-foreground: #273951; /* ink-secondary */
+
+  /* Brand */
+  --primary: #533afd; /* primary */
+  --primary-deep: #4434d4;
+  --primary-press: #2e2b8c;
+  --primary-foreground: #ffffff;
+  --ring: #533afd;
+
+  /* Neutral fills */
+  --secondary: #eef2f7;
+  --secondary-foreground: #273951;
+  --muted: #f1f4f8;
+  --accent: #f0efff; /* indigo-tinted hover */
+  --accent-foreground: #0d253d;
+  --sidebar-accent: #f0efff;
+  --sidebar-accent-foreground: #4434d4;
+
+  /* Lines */
+  --border: #e3e8ee; /* hairline */
+  --input: #c9d6e4; /* between hairline and hairline-input, keeps inputs calm */
+  --sidebar-border: #e3e8ee;
+
+  /* Status */
+  --success: #1a7f4b;
+  --warning: #a65d00;
+  --destructive: #df1b41;
+
+  /* Charts: indigo first, then the gradient stops */
+  --chart-1: #533afd;
+  --chart-2: #665efd;
+  --chart-3: #ea2261;
+  --chart-4: #f96bee;
+  --chart-5: #9b6829;
+
+  /* Elevation (Level 1 / Level 2) */
+  --elevation-card: 0 1px 3px rgba(0, 55, 112, 0.08);
+  --elevation-float: 0 8px 24px rgba(0, 55, 112, 0.08), 0 2px 6px rgba(0, 55, 112, 0.04);
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 16px;
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-press: var(--primary-press);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -120,6 +110,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "cv11", "ss01";
+    /* Inter: cv11 = single-storey a (closest to the reference's ss01 look) */
+    font-feature-settings: "cv11";
+  }
+  /* Numbers in tables line up (tabular figures), as in financial dashboards */
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
   }
 }

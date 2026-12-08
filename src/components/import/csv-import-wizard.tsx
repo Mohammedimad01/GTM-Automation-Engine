@@ -423,7 +423,7 @@ function RowsTable({ rows, filter, onFilterChange }: { rows: ImportRowResult[]; 
                     <span className="block truncate">{r.name}</span>
                     {r.email && r.email !== r.name ? <span className="block truncate text-xs text-muted-foreground">{r.email}</span> : null}
                   </TableCell>
-                  <TableCell className="max-w-48 truncate text-muted-foreground">{r.company ?? "—"}</TableCell>
+                  <TableCell className="max-w-48 truncate text-muted-foreground">{r.company ?? "No company"}</TableCell>
                   <TableCell className="whitespace-normal text-xs">
                     {r.errors.map((e) => (
                       <p key={e} className="text-destructive">

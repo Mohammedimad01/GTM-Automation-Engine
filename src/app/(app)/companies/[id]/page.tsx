@@ -82,7 +82,7 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{company.name}</h1>
+          <h1 className="text-2xl leading-tight font-light tracking-[-0.02em] sm:text-[32px]">{company.name}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {company.domain ? <span>{company.domain}</span> : <span>No domain</span>}
             {company.industry ? <Badge variant="secondary">{company.industry}</Badge> : null}
@@ -193,7 +193,7 @@ async function CompanyProfile({ params }: { params: Promise<{ id: string }> }) {
                         </Link>
                         {lead.email ? <span className="block text-xs text-muted-foreground">{lead.email}</span> : null}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{lead.jobTitle ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{lead.jobTitle ?? "No title"}</TableCell>
                       <TableCell>
                         <LeadStatusBadge status={lead.status} />
                       </TableCell>
@@ -236,7 +236,7 @@ function Fact({ label, value, icon: Icon }: { label: string; value: React.ReactN
         <Icon className="size-3.5" aria-hidden />
         {label}
       </dt>
-      <dd className="text-sm">{value ?? <span className="text-muted-foreground">—</span>}</dd>
+      <dd className="text-sm">{value ?? <span className="text-muted-foreground">Not set</span>}</dd>
     </div>
   );
 }

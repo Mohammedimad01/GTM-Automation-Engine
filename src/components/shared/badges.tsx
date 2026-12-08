@@ -32,7 +32,7 @@ export function FitBadge({ category }: { category: FitCategory | null }) {
 
 /** ICP score 0–100; null renders an em dash (never a made-up number). */
 export function ScoreBadge({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-muted-foreground" aria-label="Not scored">—</span>;
+  if (score === null) return <span className="text-muted-foreground">None</span>;
   const tone = score >= 80 ? "text-success" : score >= 60 ? "text-primary" : score >= 40 ? "text-warning" : "text-destructive";
   return <span className={cn("font-medium tabular-nums", tone)}>{score}</span>;
 }

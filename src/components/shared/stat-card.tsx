@@ -20,10 +20,10 @@ export function StatCard({ label, icon: Icon, value, hint }: StatCardProps) {
       </CardHeader>
       <CardContent className="flex flex-col gap-1">
         <span
-          className={empty ? "text-2xl font-semibold text-muted-foreground/60" : "text-2xl font-semibold"}
+          className={empty ? "text-[28px] leading-none font-light tracking-[-0.02em] text-muted-foreground/60 tabular-nums" : "text-[28px] leading-none font-light tracking-[-0.02em] tabular-nums"}
           aria-label={empty ? `${label}: no data yet` : undefined}
         >
-          {empty ? "—" : value}
+          {empty ? "No data" : value}
         </span>
         {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
       </CardContent>

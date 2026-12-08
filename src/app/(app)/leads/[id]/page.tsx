@@ -95,7 +95,7 @@ async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{name}</h1>
+          <h1 className="text-2xl leading-tight font-light tracking-[-0.02em] sm:text-[32px]">{name}</h1>
           <p className="text-sm text-muted-foreground">{[lead.jobTitle, lead.company?.name].filter(Boolean).join(" at ") || "No title or company"}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <LeadStatusBadge status={lead.status} />
@@ -293,7 +293,7 @@ function Detail({ label, value, icon: Icon }: { label: string; value: React.Reac
         {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
         {label}
       </dt>
-      <dd className="text-sm">{value ?? <span className="text-muted-foreground">—</span>}</dd>
+      <dd className="text-sm">{value ?? <span className="text-muted-foreground">Not set</span>}</dd>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { StatCard } from "@/components/shared/stat-card";
 describe("StatCard", () => {
   it("renders a dash, not a number, when there is no data", () => {
     render(<StatCard label="Total leads" icon={Users} value={null} />);
-    expect(screen.getByLabelText("Total leads: no data yet")).toHaveTextContent("—");
+    expect(screen.getByLabelText("Total leads: no data yet")).toHaveTextContent("No data");
   });
 
   it("renders a real value", () => {

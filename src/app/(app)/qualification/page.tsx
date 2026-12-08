@@ -112,7 +112,7 @@ async function QualificationOverview() {
                     <TableCell>
                       <FitBadge category={r.category} />
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">{r.missingInformation.length || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">{r.missingInformation.length || "None"}</TableCell>
                     <TableCell className="max-w-80 truncate text-muted-foreground" title={r.recommendedAction}>
                       {r.recommendedAction}
                     </TableCell>

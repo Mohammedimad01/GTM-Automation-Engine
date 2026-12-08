@@ -127,7 +127,7 @@ export async function LeadsView({ searchParams }: { searchParams: Promise<Record
                         {name}
                       </Link>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {[lead.jobTitle, lead.email && name !== lead.email ? lead.email : null].filter(Boolean).join(" · ") || "—"}
+                        {[lead.jobTitle, lead.email && name !== lead.email ? lead.email : null].filter(Boolean).join(" · ") || "No title or email"}
                       </span>
                     </TableCell>
                     <TableCell className="max-w-48 truncate">
@@ -136,7 +136,7 @@ export async function LeadsView({ searchParams }: { searchParams: Promise<Record
                           {lead.company.name}
                         </Link>
                       ) : (
-                        <span className="text-muted-foreground">—</span>
+                        <span className="text-muted-foreground">No company</span>
                       )}
                     </TableCell>
                     <TableCell>

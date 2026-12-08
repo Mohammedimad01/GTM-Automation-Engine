@@ -93,9 +93,9 @@ export async function CompaniesView({ searchParams }: { searchParams: Promise<Re
                     </Link>
                     <span className="block truncate text-xs text-muted-foreground">{c.domain ?? "No domain"}</span>
                   </TableCell>
-                  <TableCell>{c.industry ? <Badge variant="secondary">{c.industry}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell className="text-right tabular-nums">{c.employeeCount !== null ? formatNumber(c.employeeCount) : <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell className="text-muted-foreground">{[c.city, c.country].filter(Boolean).join(", ") || "—"}</TableCell>
+                  <TableCell>{c.industry ? <Badge variant="secondary">{c.industry}</Badge> : <span className="text-muted-foreground">Not set</span>}</TableCell>
+                  <TableCell className="text-right tabular-nums">{c.employeeCount !== null ? formatNumber(c.employeeCount) : <span className="text-muted-foreground">Not set</span>}</TableCell>
+                  <TableCell className="text-muted-foreground">{[c.city, c.country].filter(Boolean).join(", ") || "Not set"}</TableCell>
                   <TableCell className="text-right tabular-nums">{c.leadCount}</TableCell>
                   <TableCell className="text-muted-foreground">
                     <LocalTime date={c.createdAt} relative />

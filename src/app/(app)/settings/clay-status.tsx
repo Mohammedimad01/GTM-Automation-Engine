@@ -49,7 +49,7 @@ export async function ClayStatus() {
           ) : configured ? (
             <span className="text-destructive">Unavailable: {balanceError}</span>
           ) : (
-            "—"
+            "Not configured"
           )}
         </dd>
         <dt className="text-muted-foreground">Auto-enrich before qualification</dt>
